@@ -8,8 +8,8 @@ interface AuthContextType {
   role: UserRole;
   addresses: Address[];
   isLoading: boolean;
-  login: (email: string, role?: UserRole, name?: string) => Promise<void>;
-  signup: (email: string, name: string, role?: UserRole) => Promise<void>;
+  login: (email: string, phone: string, role?: UserRole, name?: string) => Promise<void>;
+  signup: (email: string, name: string, phone: string, role?: UserRole) => Promise<void>;
   logout: () => void;
   switchRole: (newRole: UserRole) => void;
   addAddress: (address: Omit<Address, 'id' | 'user_id'>) => void;
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const login = async (email: string, targetRole: UserRole = 'customer', name?: string) => {
+  const login = async (email: string, phone: string, targetRole: UserRole = 'customer', name?: string) => {
     setIsLoading(true);
     await new Promise((res) => setTimeout(res, 200));
     
@@ -62,7 +62,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const loggedInUser: Profile = {
       id: `user-${Date.now()}`,
-      email,
+      email: email.trim(),
+      phone: phone.trim(),
       full_name: displayName,
       role: targetRole,
       created_at: new Date().toISOString(),
@@ -75,13 +76,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(false);
   };
 
-  const signup = async (email: string, name: string, targetRole: UserRole = 'customer') => {
+  const signup = async (email: string, name: string, phone: string, targetRole: UserRole = 'customer') => {
     setIsLoading(true);
     await new Promise((res) => setTimeout(res, 200));
     const newUser: Profile = {
       id: `user-${Date.now()}`,
-      email,
-      full_name: name,
+      email: email.trim(),
+      phone: phone.trim(),
+      full_name: name.trim(),
       role: targetRole,
       created_at: new Date().toISOString(),
     };

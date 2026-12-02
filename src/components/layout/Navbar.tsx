@@ -132,8 +132,13 @@ export default function Navbar() {
                     <div className="px-3 py-2 border-b border-noir-100 dark:border-noir-800">
                       <p className="text-xs font-semibold text-black dark:text-white">{user.full_name}</p>
                       <p className="text-[11px] text-noir-500 dark:text-noir-400 truncate font-mono">
-                        {user.roll_number || user.email}
+                        {user.email}
                       </p>
+                      {user.phone && (
+                        <p className="text-[11px] text-noir-500 dark:text-noir-400 truncate font-mono">
+                          {user.phone}
+                        </p>
+                      )}
                     </div>
 
                     <div className="py-1">
