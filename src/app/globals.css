@@ -81,7 +81,6 @@ body {
 .dark button.bg-black:not(.keep-black) *,
 .dark a.bg-black:not(.keep-black) * {
   color: #000000 !important;
-  fill: #000000 !important;
 }
 
 /* Subtle backgrounds in dark mode */

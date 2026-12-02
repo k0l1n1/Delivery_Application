@@ -44,3 +44,41 @@ export function generateOrderNumber(): string {
   const randomPart = Math.floor(1000 + Math.random() * 9000);
   return `MC-${randomPart}`;
 }
+
+/**
+ * Detect whether a contact input is an email address or phone number.
+ */
+export function detectContactType(value: string): 'email' | 'phone' | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.includes('@') || /[a-zA-Z]/.test(trimmed)) return 'email';
+  if (/^[\d+\s()-]+$/.test(trimmed)) return 'phone';
+  return 'email';
+}
+
+/**
+ * Validate a contact identifier (email or 10+ digit phone) and return normalized credentials.
+ */
+export function validateAuthContact(value: string):
+  | { valid: true; type: 'email'; credentials: { email: string } }
+  | { valid: true; type: 'phone'; credentials: { phone: string } }
+  | { valid: false; error: string } {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return { valid: false, error: 'Please enter your email address or phone number.' };
+  }
+
+  const type = detectContactType(trimmed);
+  if (type === 'phone') {
+    const digitsOnly = trimmed.replace(/\D/g, '');
+    if (digitsOnly.length < 10) {
+      return { valid: false, error: 'Please enter a valid 10-digit phone number.' };
+    }
+    return { valid: true, type: 'phone', credentials: { phone: trimmed } };
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    return { valid: false, error: 'Please enter a valid email address or phone number.' };
+  }
+  return { valid: true, type: 'email', credentials: { email: trimmed } };
+}
