@@ -124,7 +124,13 @@ body {
 .dark select {
   background-color: #171717 !important;
   color: #FFFFFF !important;
-  border-color: #262626 !important;
+  border-color: #303030 !important;
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):focus,
+.dark textarea:focus,
+.dark select:focus {
+  border-color: #FFFFFF !important;
 }
 
 .dark input::placeholder,
