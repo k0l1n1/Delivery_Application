@@ -6,9 +6,12 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/store/auth-context';
 import { Lock, Mail, Phone, ArrowRight } from 'lucide-react';
 
+type AuthMethod = 'email' | 'phone';
+
 export default function LoginPage() {
   const router = useRouter();
   const { login } = useAuth();
+  const [authMethod, setAuthMethod] = useState<AuthMethod>('email');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -26,25 +29,34 @@ export default function LoginPage() {
     }
   }, []);
 
+  const handleMethodChange = (method: AuthMethod) => {
+    setAuthMethod(method);
+    setError('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    const trimmedEmail = email.trim();
-    const digitsOnly = phone.replace(/\D/g, '');
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setError('Please enter a valid email address.');
-      return;
-    }
-    if (digitsOnly.length < 10) {
-      setError('Please enter a valid phone number (at least 10 digits).');
-      return;
+    if (authMethod === 'email') {
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail || !trimmedEmail.includes('@')) {
+        setError('Please enter a valid email address.');
+        return;
+      }
+      setLoading(true);
+      await login({ email: trimmedEmail }, 'customer');
+    } else {
+      const digitsOnly = phone.replace(/\D/g, '');
+      if (digitsOnly.length < 10) {
+        setError('Please enter a valid phone number (at least 10 digits).');
+        return;
+      }
+      setLoading(true);
+      await login({ phone: phone.trim() }, 'customer');
     }
 
-    setLoading(true);
-    await login(trimmedEmail, phone.trim(), 'customer');
     setLoading(false);
-
     router.push(redirectPath);
   };
 
@@ -54,40 +66,70 @@ export default function LoginPage() {
         <span className="font-mono text-3xl font-black tracking-widest text-black dark:text-white">MILLET CAFE</span>
         <h1 className="text-2xl font-bold tracking-tight text-black dark:text-white">Sign In</h1>
         <p className="text-xs text-noir-500 dark:text-noir-400 font-mono">
-          Enter your email and phone number to sign in
+          Sign in with your email address or phone number
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4 bg-white dark:bg-[#121212] p-6 rounded-3xl border border-noir-200 dark:border-noir-800 shadow-subtle">
-        <div>
-          <label className="text-xs font-mono uppercase text-noir-500 dark:text-noir-400">Email Address</label>
-          <div className="relative mt-1">
-            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-noir-400" />
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. user@campus.edu"
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-noir-300 dark:border-noir-800 text-xs focus:outline-none focus:border-black dark:focus:border-white"
-            />
-          </div>
+        {/* Auth Method Toggle */}
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-noir-100 dark:bg-[#1a1a1a] border border-noir-200/80 dark:border-noir-800">
+          <button
+            type="button"
+            onClick={() => handleMethodChange('email')}
+            className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+              authMethod === 'email'
+                ? 'bg-black text-white dark:bg-white dark:text-black shadow-2xs'
+                : 'text-noir-600 dark:text-noir-400 hover:text-black dark:hover:text-white'
+            }`}
+          >
+            <Mail className="w-3.5 h-3.5" />
+            <span>Email</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleMethodChange('phone')}
+            className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+              authMethod === 'phone'
+                ? 'bg-black text-white dark:bg-white dark:text-black shadow-2xs'
+                : 'text-noir-600 dark:text-noir-400 hover:text-black dark:hover:text-white'
+            }`}
+          >
+            <Phone className="w-3.5 h-3.5" />
+            <span>Phone Number</span>
+          </button>
         </div>
 
-        <div>
-          <label className="text-xs font-mono uppercase text-noir-500 dark:text-noir-400">Phone Number</label>
-          <div className="relative mt-1">
-            <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-noir-400" />
-            <input
-              type="tel"
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="e.g. +91 98765 43210"
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-noir-300 dark:border-noir-800 text-xs focus:outline-none focus:border-black dark:focus:border-white"
-            />
+        {authMethod === 'email' ? (
+          <div>
+            <label className="text-xs font-mono uppercase text-noir-500 dark:text-noir-400">Email Address</label>
+            <div className="relative mt-1">
+              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-noir-400" />
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="e.g. user@campus.edu"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-noir-300 dark:border-noir-800 text-xs focus:outline-none focus:border-black dark:focus:border-white"
+              />
+            </div>
           </div>
-        </div>
+        ) : (
+          <div>
+            <label className="text-xs font-mono uppercase text-noir-500 dark:text-noir-400">Phone Number</label>
+            <div className="relative mt-1">
+              <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-noir-400" />
+              <input
+                type="tel"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="e.g. +91 98765 43210"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-noir-300 dark:border-noir-800 text-xs focus:outline-none focus:border-black dark:focus:border-white"
+              />
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="text-xs font-mono uppercase text-noir-500 dark:text-noir-400">Password</label>

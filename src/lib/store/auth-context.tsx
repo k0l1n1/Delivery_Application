@@ -8,8 +8,8 @@ interface AuthContextType {
   role: UserRole;
   addresses: Address[];
   isLoading: boolean;
-  login: (email: string, phone: string, role?: UserRole, name?: string) => Promise<void>;
-  signup: (email: string, name: string, phone: string, role?: UserRole) => Promise<void>;
+  login: (credentials: { email?: string; phone?: string }, role?: UserRole, name?: string) => Promise<void>;
+  signup: (credentials: { email?: string; phone?: string; name: string }, role?: UserRole) => Promise<void>;
   logout: () => void;
   switchRole: (newRole: UserRole) => void;
   addAddress: (address: Omit<Address, 'id' | 'user_id'>) => void;
@@ -48,22 +48,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const login = async (email: string, phone: string, targetRole: UserRole = 'customer', name?: string) => {
+  const login = async (
+    credentials: { email?: string; phone?: string },
+    targetRole: UserRole = 'customer',
+    name?: string
+  ) => {
     setIsLoading(true);
     await new Promise((res) => setTimeout(res, 200));
-    
-    // Format display name from input or email username
+
+    const cleanEmail = credentials.email?.trim() || undefined;
+    const cleanPhone = credentials.phone?.trim() || undefined;
+
+    // Format display name from input, email username, or fallback for phone login
     const displayName =
       name?.trim() ||
-      email
-        .split('@')[0]
-        .replace(/[._]/g, ' ')
-        .replace(/\b\w/g, (c) => c.toUpperCase());
+      (cleanEmail
+        ? cleanEmail
+            .split('@')[0]
+            .replace(/[._]/g, ' ')
+            .replace(/\b\w/g, (c) => c.toUpperCase())
+        : 'Customer');
 
     const loggedInUser: Profile = {
       id: `user-${Date.now()}`,
-      email: email.trim(),
-      phone: phone.trim(),
+      email: cleanEmail,
+      phone: cleanPhone,
       full_name: displayName,
       role: targetRole,
       created_at: new Date().toISOString(),
@@ -76,14 +85,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(false);
   };
 
-  const signup = async (email: string, name: string, phone: string, targetRole: UserRole = 'customer') => {
+  const signup = async (
+    credentials: { email?: string; phone?: string; name: string },
+    targetRole: UserRole = 'customer'
+  ) => {
     setIsLoading(true);
     await new Promise((res) => setTimeout(res, 200));
     const newUser: Profile = {
       id: `user-${Date.now()}`,
-      email: email.trim(),
-      phone: phone.trim(),
-      full_name: name.trim(),
+      email: credentials.email?.trim() || undefined,
+      phone: credentials.phone?.trim() || undefined,
+      full_name: credentials.name.trim(),
       role: targetRole,
       created_at: new Date().toISOString(),
     };

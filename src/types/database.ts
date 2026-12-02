@@ -2,7 +2,7 @@ export type UserRole = 'customer' | 'restaurant_owner' | 'delivery_partner' | 'a
 
 export interface Profile {
   id: string;
-  email: string;
+  email?: string;
   full_name: string;
   phone?: string;
   roll_number?: string;

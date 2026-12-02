@@ -103,7 +103,7 @@ export default function ProfilePage() {
               </span>
             </div>
             <p className="text-xs text-noir-500 font-mono">
-              {user.email} {user.phone ? `• ${user.phone}` : ''}
+              {[user.email, user.phone].filter(Boolean).join(' • ')}
             </p>
           </div>
         </div>
