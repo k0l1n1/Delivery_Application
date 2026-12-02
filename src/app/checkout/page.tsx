@@ -154,6 +154,14 @@ export default function CheckoutPage() {
       alert('Please select or register your delivery address.');
       return;
     }
+    if (!customerName.trim()) {
+      alert('Please enter the recipient full name.');
+      return;
+    }
+    if (customerPhone.replace(/\D/g, '').length < 10) {
+      alert('Please enter a valid 10-digit phone number for delivery.');
+      return;
+    }
 
     setIsProcessing(true);
 
