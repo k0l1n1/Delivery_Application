@@ -58,12 +58,8 @@ export default function CheckoutPage() {
   const addressSectionRef = useRef<HTMLDivElement>(null);
   const recipientSectionRef = useRef<HTMLDivElement>(null);
 
-  // New address form
+  // New delivery location form
   const [newBuildingName, setNewBuildingName] = useState(DELIVERY_LOCATIONS[0]);
-  const [newBlock, setNewBlock] = useState('Block B');
-  const [newFloor, setNewFloor] = useState('2nd Floor');
-  const [newRoom, setNewRoom] = useState('');
-  const [newLandmark, setNewLandmark] = useState('');
 
   // Sync user profile once authenticated
   useEffect(() => {
@@ -139,21 +135,17 @@ export default function CheckoutPage() {
 
   const handleAddNewAddress = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRoom.trim()) return;
+    if (!newBuildingName) return;
 
     addAddress({
-      label: 'Campus Desk',
+      label: 'Delivery Location',
       building_name: newBuildingName,
-      block_wing: newBlock,
-      room_number: newRoom.startsWith('Room') || newRoom.startsWith('Desk') ? newRoom : `Desk/Room ${newRoom}`,
-      floor: newFloor,
-      landmark: newLandmark,
+      block_wing: '',
+      room_number: '',
       is_default: true,
     });
 
     setIsAddAddressModalOpen(false);
-    setNewRoom('');
-    setNewLandmark('');
     setFieldErrors((prev) => ({ ...prev, address: undefined }));
     setCheckoutError(null);
   };
@@ -376,14 +368,15 @@ export default function CheckoutPage() {
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold font-mono text-xs text-black">
-                          {addr.room_number || addr.label}
+                          {addr.building_name}
                         </span>
                         {isSelected && <Check className="w-4 h-4 text-black" />}
                       </div>
-                      <p className="font-semibold text-noir-900">{addr.building_name}</p>
-                      <p className="text-[11px] text-noir-500 font-mono">
-                        {addr.block_wing} • {addr.floor}
-                      </p>
+                      {(addr.room_number || addr.block_wing || addr.floor) && (
+                        <p className="text-[11px] text-noir-500 font-mono">
+                          {[addr.room_number, addr.block_wing, addr.floor].filter(Boolean).join(' • ')}
+                        </p>
+                      )}
                       {addr.landmark && (
                         <p className="text-[10px] text-noir-400 italic">Near: {addr.landmark}</p>
                       )}
@@ -638,19 +631,19 @@ export default function CheckoutPage() {
         </div>
       </div>
 
-      {/* Add New Address Modal */}
+      {/* Add New Delivery Location Modal */}
       {isAddAddressModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-noir-200 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-black">Register Delivery Location</h3>
+            <h3 className="font-bold text-base text-black">Select Delivery Location</h3>
 
-            <form onSubmit={handleAddNewAddress} className="space-y-3">
+            <form onSubmit={handleAddNewAddress} className="space-y-4">
               <div>
-                <label className="text-xs font-mono uppercase text-noir-500">Delivery Location / Building</label>
+                <label className="text-xs font-mono uppercase text-noir-500">Delivery Location</label>
                 <select
                   value={newBuildingName}
                   onChange={(e) => setNewBuildingName(e.target.value)}
-                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                  className="w-full mt-1 p-3 rounded-xl border border-noir-300 text-xs bg-white"
                 >
                   {DELIVERY_LOCATIONS.map((b) => (
                     <option key={b} value={b}>
@@ -658,54 +651,9 @@ export default function CheckoutPage() {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-mono uppercase text-noir-500">Block / Wing</label>
-                  <input
-                    type="text"
-                    required
-                    value={newBlock}
-                    onChange={(e) => setNewBlock(e.target.value)}
-                    placeholder="Block B / Wing 2"
-                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-mono uppercase text-noir-500">Floor</label>
-                  <input
-                    type="text"
-                    required
-                    value={newFloor}
-                    onChange={(e) => setNewFloor(e.target.value)}
-                    placeholder="3rd Floor"
-                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-mono uppercase text-noir-500">Room / Desk Number</label>
-                <input
-                  type="text"
-                  required
-                  value={newRoom}
-                  onChange={(e) => setNewRoom(e.target.value)}
-                  placeholder="e.g. Desk 42, Room 304, Lab 3"
-                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-mono uppercase text-noir-500">Nearest Landmark / Desk Marker</label>
-                <input
-                  type="text"
-                  value={newLandmark}
-                  onChange={(e) => setNewLandmark(e.target.value)}
-                  placeholder="Near east elevator / reception"
-                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                />
+                <p className="text-[11px] text-noir-500 font-mono mt-2">
+                  Delivery is only available to these designated campus locations.
+                </p>
               </div>
 
               <div className="flex gap-2 pt-2">
@@ -720,7 +668,7 @@ export default function CheckoutPage() {
                   type="submit"
                   className="flex-1 py-2.5 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800"
                 >
-                  Save Address
+                  Save Location
                 </button>
               </div>
             </form>

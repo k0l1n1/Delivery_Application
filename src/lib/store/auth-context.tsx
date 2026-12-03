@@ -125,7 +125,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const addAddress = (addrData: Omit<Address, 'id' | 'user_id'>) => {
     const formattedStreet =
       addrData.street_address ||
-      `${addrData.room_number}, ${addrData.block_wing}, ${addrData.floor ? addrData.floor + ', ' : ''}${addrData.building_name}`;
+      [addrData.room_number, addrData.block_wing, addrData.floor, addrData.building_name]
+        .filter(Boolean)
+        .join(', ');
 
     const newAddr: Address = {
       ...addrData,

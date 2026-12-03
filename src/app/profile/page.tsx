@@ -29,10 +29,6 @@ export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<'orders' | 'addresses' | 'favorites'>('orders');
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
   const [newBuilding, setNewBuilding] = useState(DELIVERY_LOCATIONS[0]);
-  const [newBlock, setNewBlock] = useState('Block B');
-  const [newFloor, setNewFloor] = useState('2nd Floor');
-  const [newRoom, setNewRoom] = useState('');
-  const [newLandmark, setNewLandmark] = useState('');
 
   if (!user) {
     return (
@@ -50,21 +46,17 @@ export default function ProfilePage() {
 
   const handleCreateAddress = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRoom.trim()) return;
+    if (!newBuilding) return;
 
     addAddress({
-      label: 'Campus Desk',
+      label: 'Delivery Location',
       building_name: newBuilding,
-      block_wing: newBlock,
-      floor: newFloor,
-      room_number: newRoom.startsWith('Room') || newRoom.startsWith('Desk') ? newRoom : `Desk/Room ${newRoom}`,
-      landmark: newLandmark,
+      block_wing: '',
+      room_number: '',
       is_default: false,
     });
 
     setIsAddAddressOpen(false);
-    setNewRoom('');
-    setNewLandmark('');
   };
 
   const handleReorder = (order: (typeof orders)[0]) => {
@@ -234,18 +226,19 @@ export default function ProfilePage() {
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="font-bold font-mono text-xs uppercase text-black">
-                      {addr.room_number || addr.label}
+                      {addr.building_name}
                     </span>
                     {addr.is_default && (
                       <span className="text-[10px] font-mono uppercase bg-noir-100 text-black px-2 py-0.5 rounded-full border border-noir-300">
-                        Primary Address
+                        Primary Location
                       </span>
                     )}
                   </div>
-                  <p className="text-xs font-semibold text-black">{addr.building_name}</p>
-                  <p className="text-xs text-noir-600 font-mono">
-                    {addr.block_wing} • {addr.floor}
-                  </p>
+                  {(addr.room_number || addr.block_wing || addr.floor) && (
+                    <p className="text-xs text-noir-600 font-mono">
+                      {[addr.room_number, addr.block_wing, addr.floor].filter(Boolean).join(' • ')}
+                    </p>
+                  )}
                   {addr.landmark && <p className="text-xs text-noir-400 italic">Near: {addr.landmark}</p>}
                 </div>
 
@@ -303,18 +296,18 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* Add Address Modal */}
+      {/* Add Delivery Location Modal */}
       {isAddAddressOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-noir-200 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-black">Register Delivery Location</h3>
-            <form onSubmit={handleCreateAddress} className="space-y-3">
+            <h3 className="font-bold text-base text-black">Select Delivery Location</h3>
+            <form onSubmit={handleCreateAddress} className="space-y-4">
               <div>
-                <label className="text-xs font-mono uppercase text-noir-500">Location / Building</label>
+                <label className="text-xs font-mono uppercase text-noir-500">Delivery Location</label>
                 <select
                   value={newBuilding}
                   onChange={(e) => setNewBuilding(e.target.value)}
-                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                  className="w-full mt-1 p-3 rounded-xl border border-noir-300 text-xs bg-white"
                 >
                   {DELIVERY_LOCATIONS.map((b) => (
                     <option key={b} value={b}>
@@ -322,51 +315,9 @@ export default function ProfilePage() {
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-mono uppercase text-noir-500">Block / Wing</label>
-                  <input
-                    type="text"
-                    required
-                    value={newBlock}
-                    onChange={(e) => setNewBlock(e.target.value)}
-                    placeholder="Block B"
-                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-mono uppercase text-noir-500">Floor</label>
-                  <input
-                    type="text"
-                    required
-                    value={newFloor}
-                    onChange={(e) => setNewFloor(e.target.value)}
-                    placeholder="3rd Floor"
-                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-mono uppercase text-noir-500">Desk / Room Number</label>
-                <input
-                  type="text"
-                  required
-                  value={newRoom}
-                  onChange={(e) => setNewRoom(e.target.value)}
-                  placeholder="e.g. Desk 42, Room 304"
-                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-mono uppercase text-noir-500">Landmark</label>
-                <input
-                  type="text"
-                  value={newLandmark}
-                  onChange={(e) => setNewLandmark(e.target.value)}
-                  placeholder="Near staircase / lift"
-                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                />
+                <p className="text-[11px] text-noir-500 font-mono mt-2">
+                  Delivery is only available to these designated campus locations.
+                </p>
               </div>
               <div className="flex gap-2 pt-2">
                 <button
