@@ -99,7 +99,7 @@ export default function RestaurantDetailPage() {
       </div>
 
       {/* Sticky Menu Navigation Bar */}
-      <div className="sticky top-[108px] z-30 bg-white/95 backdrop-blur-md border-b border-noir-200">
+      <div className="sticky top-[108px] z-30 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-noir-200 dark:border-noir-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1">
             <button

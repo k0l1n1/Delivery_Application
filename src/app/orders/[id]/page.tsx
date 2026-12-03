@@ -227,7 +227,7 @@ export default function OrderTrackingPage() {
                   <circle r="14" fill="#000000" />
                   <circle r="6" fill="#FFFFFF" />
                   <text y="-20" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="bold">
-                    {order.delivery_address.room_number || 'Desk'} ({order.delivery_address.building_name?.split(' ')[0] || 'Drop'})
+                    {order.delivery_address.building_name || 'Drop'}
                   </text>
                 </g>
 
@@ -261,8 +261,8 @@ export default function OrderTrackingPage() {
                 </g>
               </svg>
 
-              <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full border border-noir-200 text-[10px] font-mono text-black">
-                {order.delivery_address.building_name} • {order.delivery_address.block_wing}
+              <div className="absolute bottom-3 left-3 bg-white/95 dark:bg-[#121212]/95 backdrop-blur-md px-3 py-1 rounded-full border border-noir-200 dark:border-noir-700 text-[10px] font-mono text-black dark:text-white shadow-sm">
+                {[order.delivery_address.building_name, order.delivery_address.block_wing].filter(Boolean).join(' • ')}
               </div>
             </div>
 
@@ -370,10 +370,15 @@ export default function OrderTrackingPage() {
             </div>
             <div className="text-xs space-y-1">
               <p className="font-bold text-black text-sm">
-                {order.delivery_address.room_number || 'Desk'} • {order.delivery_address.floor || 'Floor'}
+                {order.delivery_address.building_name}
               </p>
-              <p className="text-noir-800 font-semibold">{order.delivery_address.building_name}</p>
-              <p className="text-noir-600">{order.delivery_address.block_wing}</p>
+              {(order.delivery_address.room_number || order.delivery_address.floor || order.delivery_address.block_wing) && (
+                <p className="text-noir-600 font-mono">
+                  {[order.delivery_address.room_number, order.delivery_address.block_wing, order.delivery_address.floor]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </p>
+              )}
               {order.student_roll_no && (
                 <p className="text-noir-500 font-mono">Roll No: {order.student_roll_no}</p>
               )}

@@ -34,7 +34,7 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
             {restaurant.price_range}
           </span>
           {restaurant.is_verified && (
-            <span className="bg-white/90 backdrop-blur-md text-black text-[11px] font-mono px-2 py-1 rounded-full flex items-center gap-1 border border-noir-200">
+            <span className="bg-white/90 dark:bg-[#121212]/90 backdrop-blur-md text-black dark:text-white text-[11px] font-mono px-2 py-1 rounded-full flex items-center gap-1 border border-noir-200 dark:border-noir-700">
               <ShieldCheck className="w-3 h-3 text-black" />
               Verified
             </span>
