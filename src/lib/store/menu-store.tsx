@@ -31,7 +31,15 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       if (savedRestaurants) {
         const parsed = JSON.parse(savedRestaurants);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setRestaurants(parsed);
+          if (parsed.length > 1) {
+            // Consolidate legacy multi-outlet cache into the single MILLET CAFE outlet
+            const allItems = parsed.flatMap((r: Restaurant) => r.items || []);
+            const single = [{ ...parsed[0], items: allItems }];
+            setRestaurants(single);
+            localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(single));
+          } else {
+            setRestaurants(parsed);
+          }
         }
       }
       const savedCoupons = localStorage.getItem(COUPONS_STORAGE_KEY);
