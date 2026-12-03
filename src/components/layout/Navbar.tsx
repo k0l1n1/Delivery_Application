@@ -164,23 +164,27 @@ export default function Navbar() {
                         </span>
                       </button>
 
-                      <Link
-                        href="/profile"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
-                      >
-                        <User className="w-4 h-4 text-noir-500" />
-                        Profile & Locations
-                      </Link>
-                      <Link
-                        href="/profile#orders"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
-                      >
-                        <Package className="w-4 h-4 text-noir-500" />
-                        Order History
-                      </Link>
-                      {(user.role === 'restaurant_owner' || user.role === 'admin') && (
+                      {user.role !== 'admin' && (
+                        <>
+                          <Link
+                            href="/profile"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
+                          >
+                            <User className="w-4 h-4 text-noir-500" />
+                            Profile & Locations
+                          </Link>
+                          <Link
+                            href="/profile#orders"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
+                          >
+                            <Package className="w-4 h-4 text-noir-500" />
+                            Order History
+                          </Link>
+                        </>
+                      )}
+                      {user.role === 'restaurant_owner' && (
                         <Link
                           href="/restaurant/dashboard"
                           onClick={() => setUserDropdownOpen(false)}
@@ -190,7 +194,7 @@ export default function Navbar() {
                           Kitchen Dashboard
                         </Link>
                       )}
-                      {(user.role === 'delivery_partner' || user.role === 'admin') && (
+                      {user.role === 'delivery_partner' && (
                         <Link
                           href="/delivery/dashboard"
                           onClick={() => setUserDropdownOpen(false)}
