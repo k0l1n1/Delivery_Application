@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { MOCK_RESTAURANTS, MOCK_COUPONS } from '@/lib/data/mock-data';
@@ -9,10 +10,13 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import {
   ShieldCheck,
   Plus,
+  Lock,
+  Loader2,
+  ArrowRight,
 } from 'lucide-react';
 
 export default function AdminDashboard() {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
   const { orders } = useOrders();
 
   const [coupons, setCoupons] = useState<Coupon[]>(MOCK_COUPONS);
@@ -53,6 +57,38 @@ export default function AdminDashboard() {
       prev.map((c) => (c.id === id ? { ...c, is_active: !c.is_active } : c))
     );
   };
+
+  if (isLoading) {
+    return (
+      <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-4">
+        <Loader2 className="w-6 h-6 animate-spin mx-auto text-noir-400" />
+        <p className="text-xs font-mono text-noir-500">Verifying admin access...</p>
+      </div>
+    );
+  }
+
+  if (!user || user.role !== 'admin') {
+    return (
+      <div className="max-w-md mx-auto py-24 px-4 text-center space-y-6">
+        <div className="w-16 h-16 rounded-full bg-noir-100 dark:bg-noir-900 border border-noir-200 dark:border-noir-800 flex items-center justify-center mx-auto text-black dark:text-white">
+          <Lock className="w-7 h-7" />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-2xl font-bold tracking-tight text-black dark:text-white">Admin Access Required</h2>
+          <p className="text-xs text-noir-500 dark:text-noir-400 font-mono">
+            Sign in with the administrator account to manage the platform.
+          </p>
+        </div>
+        <Link
+          href="/auth/login?redirect=/admin/dashboard"
+          className="w-full py-3.5 rounded-full bg-black text-white dark:bg-white dark:text-black hover:bg-noir-800 dark:hover:bg-noir-200 text-xs font-semibold tracking-wide flex items-center justify-center gap-2 transition-colors"
+        >
+          <span>Sign In as Admin</span>
+          <ArrowRight className="w-4 h-4" />
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
