@@ -57,7 +57,7 @@ body {
 }
 
 /* All text-black elements become bright white on dark surfaces */
-.dark .text-black:not(button.bg-white *):not(a.bg-white *):not(span.bg-white *):not(.keep-black) {
+.dark .text-black:not(button.bg-white):not(a.bg-white):not(span.bg-white):not(button.bg-white *):not(a.bg-white *):not(span.bg-white *):not(.keep-black) {
   color: #FFFFFF !important;
 }
 
