@@ -382,18 +382,6 @@ export default function AdminDashboard() {
               })}
             </nav>
           </div>
-
-          {/* Bottom Action Button */}
-          <button
-            onClick={() => {
-              setActiveTab('menu');
-              openAddMenuModal();
-            }}
-            className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-noir-200 text-black text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors keep-black"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add new entry</span>
-          </button>
         </aside>
       )}
 
