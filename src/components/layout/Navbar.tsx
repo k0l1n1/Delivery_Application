@@ -41,7 +41,8 @@ export default function Navbar() {
               </span>
             </Link>
 
-            {/* Delivery Location Selector */}
+            {/* Delivery Location Selector (hidden for admin) */}
+            {user?.role !== 'admin' && (
             <div className="relative">
               <button
                 onClick={() => setLocationSelectorOpen(!locationSelectorOpen)}
@@ -81,6 +82,7 @@ export default function Navbar() {
                 </div>
               )}
             </div>
+            )}
           </div>
 
           {/* 3. Cart Option, 4. Theme Toggle, & 5. Account Option */}
@@ -99,7 +101,8 @@ export default function Navbar() {
               )}
             </button>
 
-            {/* Cart Option */}
+            {/* Cart Option (hidden for admin) */}
+            {user?.role !== 'admin' && (
             <Link
               href="/cart"
               className="relative p-2.5 rounded-full border border-noir-200 dark:border-noir-800 bg-white dark:bg-noir-900 hover:bg-noir-50 dark:hover:bg-noir-800 transition-colors flex items-center justify-center text-black dark:text-white"
@@ -112,6 +115,7 @@ export default function Navbar() {
                 </span>
               )}
             </Link>
+            )}
 
             {/* Account Option */}
             {user ? (

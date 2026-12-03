@@ -342,53 +342,41 @@ export default function AdminDashboard() {
     <div className="min-h-[calc(100vh-5rem)] bg-[#F6F8FC] dark:bg-[#09090B] flex transition-colors">
       {/* Left Black Monochrome Sidebar */}
       {sidebarOpen && (
-        <aside className="w-60 shrink-0 bg-black dark:bg-[#0A0A0A] text-white flex flex-col justify-between p-5 border-r border-noir-800">
-          <div className="space-y-8">
-            {/* Sidebar Brand */}
-            <div className="flex items-center gap-2.5 px-1">
-              <div className="w-8 h-8 rounded-xl bg-white text-black flex items-center justify-center shadow-sm">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <span className="font-bold text-base tracking-tight text-white truncate">
-                {siteSettings.brandName}
-              </span>
-            </div>
-
-            {/* Vertical Nav */}
-            <nav className="space-y-1.5">
-              {navItems.map((nav) => {
-                const isActive = activeTab === nav.id;
-                return (
-                  <button
-                    key={nav.id}
-                    onClick={() => setActiveTab(nav.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                      isActive
-                        ? 'bg-white/15 text-white'
-                        : 'text-white/65 hover:text-white hover:bg-white/5'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      {nav.icon}
-                      <span>{nav.label}</span>
+        <aside className="w-56 shrink-0 bg-black dark:bg-[#0A0A0A] text-white flex flex-col p-4 border-r border-noir-800">
+          {/* Vertical Nav */}
+          <nav className="space-y-1">
+            {navItems.map((nav) => {
+              const isActive = activeTab === nav.id;
+              return (
+                <button
+                  key={nav.id}
+                  onClick={() => setActiveTab(nav.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
+                    isActive
+                      ? 'bg-white/15 text-white'
+                      : 'text-white/65 hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    {nav.icon}
+                    <span>{nav.label}</span>
+                  </span>
+                  {typeof nav.count === 'number' && (
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-white/10 text-white/80">
+                      {nav.count}
                     </span>
-                    {typeof nav.count === 'number' && (
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-white/10 text-white/80">
-                        {nav.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </aside>
       )}
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Utility Bar */}
-        <header className="h-16 px-6 bg-white dark:bg-[#111114] border-b border-noir-200/80 dark:border-noir-800 flex items-center justify-between gap-4">
+        {/* Minimal Top Utility Bar */}
+        <header className="h-12 px-6 bg-white dark:bg-[#111114] border-b border-noir-200/80 dark:border-noir-800 flex items-center justify-between gap-4">
           <button
             onClick={() => setSidebarOpen((prev) => !prev)}
             className="inline-flex items-center gap-2 text-xs font-medium text-noir-600 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
@@ -397,23 +385,9 @@ export default function AdminDashboard() {
             <span>{sidebarOpen ? 'Hide Menu' : 'Show Menu'}</span>
           </button>
 
-          <div className="flex items-center gap-4">
-            <Link
-              href="/"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-noir-200 dark:border-noir-800 text-xs font-medium text-noir-700 dark:text-noir-300 hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors"
-            >
-              <span>View Storefront</span>
-              <ExternalLink className="w-3 h-3" />
-            </Link>
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-semibold text-black dark:text-white">
-                {user?.full_name || 'Admin'}
-              </span>
-              <div className="w-8 h-8 rounded-full bg-black text-white dark:bg-white dark:text-black flex items-center justify-center text-xs font-bold font-mono">
-                {(user?.full_name || 'A').charAt(0)}
-              </div>
-            </div>
-          </div>
+          <span className="text-xs font-mono text-noir-400">
+            {navItems.find((n) => n.id === activeTab)?.label}
+          </span>
         </header>
 
         {/* Dashboard Body */}
