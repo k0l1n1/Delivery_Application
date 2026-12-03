@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
-import { formatCurrency, generateOrderNumber } from '@/lib/utils';
+import { formatCurrency, generateOrderNumber, validatePhoneNumber } from '@/lib/utils';
 import { PaymentMethod } from '@/types/database';
 import { DELIVERY_LOCATIONS } from '@/lib/data/mock-data';
 import {
@@ -166,8 +166,9 @@ export default function CheckoutPage() {
     if (!customerName.trim()) {
       errors.name = 'Full name is required.';
     }
-    if (customerPhone.replace(/\D/g, '').length < 10) {
-      errors.phone = 'Enter a valid 10-digit phone number.';
+    const phoneCheck = validatePhoneNumber(customerPhone);
+    if (!phoneCheck.valid) {
+      errors.phone = phoneCheck.error;
     }
 
     if (Object.keys(errors).length > 0) {
@@ -444,18 +445,43 @@ export default function CheckoutPage() {
                     required
                     value={customerPhone}
                     onChange={(e) => {
-                      setCustomerPhone(e.target.value);
-                      if (fieldErrors.phone) setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                      const val = e.target.value;
+                      setCustomerPhone(val);
+                      if (fieldErrors.phone) {
+                        const check = validatePhoneNumber(val);
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          phone: check.valid ? undefined : prev.phone,
+                        }));
+                      }
                     }}
-                    placeholder="Enter phone number"
+                    onBlur={() => {
+                      if (customerPhone.trim()) {
+                        const check = validatePhoneNumber(customerPhone);
+                        if (!check.valid) {
+                          setFieldErrors((prev) => ({ ...prev, phone: check.error }));
+                        } else {
+                          setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                        }
+                      }
+                    }}
+                    placeholder="e.g. 9876543210 or +91 98765 43210"
                     className={`w-full mt-1 p-2.5 rounded-xl border text-xs font-mono ${
                       fieldErrors.phone ? '!border-red-500' : 'border-noir-300'
                     }`}
                   />
-                  {fieldErrors.phone && (
+                  {fieldErrors.phone ? (
                     <p className="text-[11px] font-mono text-red-600 dark:text-red-400 mt-1">
                       {fieldErrors.phone}
                     </p>
+                  ) : (
+                    customerPhone.trim() &&
+                    validatePhoneNumber(customerPhone).valid && (
+                      <p className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                        <Check className="w-3 h-3" />
+                        <span>Valid phone number</span>
+                      </p>
+                    )
                   )}
                 </div>
               </div>
