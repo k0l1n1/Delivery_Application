@@ -184,50 +184,62 @@ export default function AdminDashboard() {
             Platform Admin: {user?.full_name || 'Admin User'}
           </p>
         </div>
+      </div>
 
-        <div className="flex items-center gap-2">
+      {/* Sidebar + Main Content Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Left Sidebar Navigation */}
+        <aside className="lg:col-span-3 bg-white rounded-3xl border border-noir-200 p-3 shadow-subtle space-y-1 lg:sticky lg:top-24">
           <button
             onClick={() => setActiveTab('overview')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-              activeTab === 'overview' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
+              activeTab === 'overview' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
             }`}
           >
-            Campus Overview
+            <span>Campus Overview</span>
           </button>
           <button
             onClick={() => setActiveTab('menu')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-              activeTab === 'menu' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
+              activeTab === 'menu' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
             }`}
           >
-            Menu &amp; Combos ({restaurants.reduce((acc, r) => acc + (r.items?.length || 0), 0)})
+            <span>Menu &amp; Combos</span>
+            <span className="font-mono text-[11px] opacity-75">
+              {restaurants.reduce((acc, r) => acc + (r.items?.length || 0), 0)}
+            </span>
           </button>
           <button
             onClick={() => setActiveTab('canteens')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-              activeTab === 'canteens' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
+              activeTab === 'canteens' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
             }`}
           >
-            Canteens ({restaurants.length})
+            <span>Canteens</span>
+            <span className="font-mono text-[11px] opacity-75">{restaurants.length}</span>
           </button>
           <button
             onClick={() => setActiveTab('coupons')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-              activeTab === 'coupons' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
+              activeTab === 'coupons' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
             }`}
           >
-            Student Coupons ({coupons.length})
+            <span>Student Coupons</span>
+            <span className="font-mono text-[11px] opacity-75">{coupons.length}</span>
           </button>
           <button
             onClick={() => setActiveTab('orders')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-              activeTab === 'orders' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
+              activeTab === 'orders' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
             }`}
           >
-            Delivery Log ({orders.length})
+            <span>Delivery Log</span>
+            <span className="font-mono text-[11px] opacity-75">{orders.length}</span>
           </button>
-        </div>
-      </div>
+        </aside>
+
+        {/* Right Main Content */}
+        <div className="lg:col-span-9 space-y-8">
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -513,6 +525,8 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
+        </div>
+      </div>
 
       {/* Add Menu / Combo Modal */}
       {isAddMenuOpen && (
