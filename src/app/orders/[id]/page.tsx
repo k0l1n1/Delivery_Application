@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useOrders } from '@/lib/store/order-store';
+import { useAuth } from '@/lib/store/auth-context';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { OrderStatus } from '@/types/database';
 import {
@@ -25,6 +26,7 @@ export default function OrderTrackingPage() {
   const params = useParams();
   const orderId = params?.id as string;
   const { getOrderById, updateOrderStatus } = useOrders();
+  const { role } = useAuth();
 
   const [order, setOrder] = useState(() => getOrderById(orderId));
 
@@ -95,27 +97,29 @@ export default function OrderTrackingPage() {
           </p>
         </div>
 
-        {/* Live Simulation Test Bar */}
-        <div className="flex items-center gap-2 bg-noir-100 p-2 rounded-2xl border border-noir-300">
-          <span className="text-[11px] font-mono uppercase text-noir-600 px-2 font-medium">
-            Courier Simulation:
-          </span>
-          <button
-            onClick={handleAdvanceStage}
-            disabled={order.status === 'delivered'}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black text-white hover:bg-noir-800 disabled:bg-noir-300 text-xs font-semibold transition-colors"
-          >
-            <Play className="w-3 h-3 fill-white" />
-            <span>Advance Stage</span>
-          </button>
-          <button
-            onClick={handleResetStage}
-            title="Reset to placed status"
-            className="p-1.5 rounded-xl hover:bg-noir-200 text-noir-600 transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        {/* Live Simulation Test Bar (hidden for customers) */}
+        {role !== 'customer' && (
+          <div className="flex items-center gap-2 bg-noir-100 p-2 rounded-2xl border border-noir-300">
+            <span className="text-[11px] font-mono uppercase text-noir-600 px-2 font-medium">
+              Courier Simulation:
+            </span>
+            <button
+              onClick={handleAdvanceStage}
+              disabled={order.status === 'delivered'}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black text-white hover:bg-noir-800 disabled:bg-noir-300 text-xs font-semibold transition-colors"
+            >
+              <Play className="w-3 h-3 fill-white" />
+              <span>Advance Stage</span>
+            </button>
+            <button
+              onClick={handleResetStage}
+              title="Reset to placed status"
+              className="p-1.5 rounded-xl hover:bg-noir-200 text-noir-600 transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
