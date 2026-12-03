@@ -217,7 +217,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const applyCoupon = (code: string) => {
     const formatted = code.trim().toUpperCase();
-    const coupon = MOCK_COUPONS.find((c) => c.code === formatted && c.is_active);
+    let availableCoupons = MOCK_COUPONS;
+    try {
+      const saved = localStorage.getItem('millet_menu_coupons');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) availableCoupons = parsed;
+      }
+    } catch {
+      // Fallback to MOCK_COUPONS
+    }
+
+    const coupon = availableCoupons.find((c) => c.code === formatted && c.is_active);
 
     if (!coupon) {
       return { success: false, message: 'Invalid or expired promotional code.' };

@@ -97,19 +97,34 @@ export default function OrderTrackingPage() {
           </p>
         </div>
 
-        {/* Live Simulation Test Bar (hidden for customers) */}
+        {/* Live Simulation / Admin Tracking Control (hidden for customers) */}
         {role !== 'customer' && (
-          <div className="flex items-center gap-2 bg-noir-100 p-2 rounded-2xl border border-noir-300">
+          <div className="flex flex-wrap items-center gap-2 bg-noir-100 p-2 rounded-2xl border border-noir-300">
             <span className="text-[11px] font-mono uppercase text-noir-600 px-2 font-medium">
-              Courier Simulation:
+              Order Tracking:
             </span>
+            <select
+              value={order.status}
+              onChange={(e) => {
+                const nextStage = e.target.value as OrderStatus;
+                updateOrderStatus(order.id, nextStage);
+                setOrder((prev) => (prev ? { ...prev, status: nextStage } : prev));
+              }}
+              className="px-2.5 py-1.5 rounded-xl border border-noir-300 bg-white text-xs font-mono"
+            >
+              {stages.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
             <button
               onClick={handleAdvanceStage}
               disabled={order.status === 'delivered'}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black text-white hover:bg-noir-800 disabled:bg-noir-300 text-xs font-semibold transition-colors"
             >
               <Play className="w-3 h-3 fill-white" />
-              <span>Advance Stage</span>
+              <span>Advance</span>
             </button>
             <button
               onClick={handleResetStage}
@@ -152,13 +167,12 @@ export default function OrderTrackingPage() {
                 return (
                   <div key={stage.key} className="relative flex items-start gap-4">
                     <div
-                      className={`absolute -left-6 mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center transition-colors ${
-                        isCurrent
+                      className={`absolute -left-6 mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center transition-colors ${isCurrent
                           ? 'border-black bg-black text-white scale-110 shadow-sm'
                           : isPassed
-                          ? 'border-black bg-black text-white'
-                          : 'border-noir-300 bg-white'
-                      }`}
+                            ? 'border-black bg-black text-white'
+                            : 'border-noir-300 bg-white'
+                        }`}
                     >
                       {isPassed && <CheckCircle2 className="w-3 h-3" />}
                     </div>
@@ -166,9 +180,8 @@ export default function OrderTrackingPage() {
                     <div className="flex-1 space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`text-xs font-bold ${
-                            isCurrent ? 'text-black' : isPassed ? 'text-noir-800' : 'text-noir-400'
-                          }`}
+                          className={`text-xs font-bold ${isCurrent ? 'text-black' : isPassed ? 'text-noir-800' : 'text-noir-400'
+                            }`}
                         >
                           {stage.label}
                         </span>
@@ -237,23 +250,21 @@ export default function OrderTrackingPage() {
 
                 {/* Courier marker */}
                 <g
-                  transform={`translate(${
-                    currentStageIndex <= 2
+                  transform={`translate(${currentStageIndex <= 2
                       ? 140
                       : currentStageIndex === 3
-                      ? 230
-                      : currentStageIndex === 4
-                      ? 370
-                      : 480
-                  }, ${
-                    currentStageIndex <= 2
+                        ? 230
+                        : currentStageIndex === 4
+                          ? 370
+                          : 480
+                    }, ${currentStageIndex <= 2
                       ? 170
                       : currentStageIndex === 3
-                      ? 110
-                      : currentStageIndex === 4
-                      ? 115
-                      : 140
-                  })`}
+                        ? 110
+                        : currentStageIndex === 4
+                          ? 115
+                          : 140
+                    })`}
                   className="transition-all duration-700 ease-in-out"
                 >
                   <circle r="18" fill="#000000" className="animate-ping opacity-25" />

@@ -1,0 +1,137 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Restaurant, FoodItem, Coupon } from '@/types/database';
+import { MOCK_RESTAURANTS, MOCK_COUPONS } from '@/lib/data/mock-data';
+
+interface MenuContextType {
+  restaurants: Restaurant[];
+  coupons: Coupon[];
+  addMenuItem: (item: Omit<FoodItem, 'id' | 'slug'> & { restaurant_id?: string }) => void;
+  updateMenuItem: (id: string, updates: Partial<FoodItem>) => void;
+  deleteMenuItem: (id: string) => void;
+  addCoupon: (coupon: Omit<Coupon, 'id'>) => void;
+  toggleCoupon: (id: string) => void;
+}
+
+const MenuContext = createContext<MenuContextType | undefined>(undefined);
+
+const RESTAURANTS_STORAGE_KEY = 'millet_menu_restaurants';
+const COUPONS_STORAGE_KEY = 'millet_menu_coupons';
+
+export function MenuProvider({ children }: { children: React.ReactNode }) {
+  const [restaurants, setRestaurants] = useState<Restaurant[]>(MOCK_RESTAURANTS);
+  const [coupons, setCoupons] = useState<Coupon[]>(MOCK_COUPONS);
+
+  useEffect(() => {
+    try {
+      const savedRestaurants = localStorage.getItem(RESTAURANTS_STORAGE_KEY);
+      if (savedRestaurants) {
+        const parsed = JSON.parse(savedRestaurants);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setRestaurants(parsed);
+        }
+      }
+      const savedCoupons = localStorage.getItem(COUPONS_STORAGE_KEY);
+      if (savedCoupons) {
+        const parsedCoupons = JSON.parse(savedCoupons);
+        if (Array.isArray(parsedCoupons)) {
+          setCoupons(parsedCoupons);
+        }
+      }
+    } catch {
+      // Fallback to defaults
+    }
+  }, []);
+
+  const persistRestaurants = (updated: Restaurant[]) => {
+    setRestaurants(updated);
+    localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(updated));
+  };
+
+  const persistCoupons = (updated: Coupon[]) => {
+    setCoupons(updated);
+    localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(updated));
+  };
+
+  const addMenuItem = (
+    itemData: Omit<FoodItem, 'id' | 'slug'> & { restaurant_id?: string }
+  ) => {
+    const targetRestId = itemData.restaurant_id || restaurants[0]?.id || 'millet-main';
+    const slugBase = itemData.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+
+    const newItem: FoodItem = {
+      ...itemData,
+      id: `item-${Date.now()}`,
+      restaurant_id: targetRestId,
+      slug: `${slugBase}-${Date.now().toString().slice(-4)}`,
+    };
+
+    const updated = restaurants.map((r) =>
+      r.id === targetRestId
+        ? { ...r, items: [newItem, ...(r.items || [])] }
+        : r
+    );
+    persistRestaurants(updated);
+  };
+
+  const updateMenuItem = (id: string, updates: Partial<FoodItem>) => {
+    const updated = restaurants.map((r) => ({
+      ...r,
+      items: (r.items || []).map((item) =>
+        item.id === id ? { ...item, ...updates } : item
+      ),
+    }));
+    persistRestaurants(updated);
+  };
+
+  const deleteMenuItem = (id: string) => {
+    const updated = restaurants.map((r) => ({
+      ...r,
+      items: (r.items || []).filter((item) => item.id !== id),
+    }));
+    persistRestaurants(updated);
+  };
+
+  const addCoupon = (couponData: Omit<Coupon, 'id'>) => {
+    const created: Coupon = {
+      ...couponData,
+      id: `cp-${Date.now()}`,
+    };
+    persistCoupons([created, ...coupons]);
+  };
+
+  const toggleCoupon = (id: string) => {
+    const updated = coupons.map((c) =>
+      c.id === id ? { ...c, is_active: !c.is_active } : c
+    );
+    persistCoupons(updated);
+  };
+
+  return (
+    <MenuContext.Provider
+      value={{
+        restaurants,
+        coupons,
+        addMenuItem,
+        updateMenuItem,
+        deleteMenuItem,
+        addCoupon,
+        toggleCoupon,
+      }}
+    >
+      {children}
+    </MenuContext.Provider>
+  );
+}
+
+export function useMenu() {
+  const context = useContext(MenuContext);
+  if (!context) {
+    throw new Error('useMenu must be used within a MenuProvider');
+  }
+  return context;
+}

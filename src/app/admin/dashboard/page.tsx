@@ -4,8 +4,8 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
-import { MOCK_RESTAURANTS, MOCK_COUPONS } from '@/lib/data/mock-data';
-import { Coupon } from '@/types/database';
+import { useMenu } from '@/lib/store/menu-store';
+import { OrderStatus } from '@/types/database';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import {
   ShieldCheck,
@@ -13,14 +13,35 @@ import {
   Lock,
   Loader2,
   ArrowRight,
+  Trash2,
+  ArrowUpRight,
 } from 'lucide-react';
+
+const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
+  { key: 'placed', label: 'Order Sent to Kitchen' },
+  { key: 'confirmed', label: 'Kitchen Confirmed' },
+  { key: 'preparing', label: 'Cooking & Thermal Packing' },
+  { key: 'ready', label: 'Assigned to Cafe Courier' },
+  { key: 'out_for_delivery', label: 'Courier on the Way' },
+  { key: 'delivered', label: 'Delivered to Doorstep' },
+];
 
 export default function AdminDashboard() {
   const { user, isLoading } = useAuth();
-  const { orders } = useOrders();
+  const { orders, updateOrderStatus } = useOrders();
+  const { restaurants, coupons, addMenuItem, updateMenuItem, deleteMenuItem, addCoupon, toggleCoupon } = useMenu();
 
-  const [coupons, setCoupons] = useState<Coupon[]>(MOCK_COUPONS);
-  const [activeTab, setActiveTab] = useState<'overview' | 'canteens' | 'coupons' | 'orders'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'menu' | 'canteens' | 'coupons' | 'orders'>('overview');
+
+  // Add Menu / Combo modal state
+  const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
+  const [itemName, setItemName] = useState('');
+  const [itemDesc, setItemDesc] = useState('');
+  const [itemCategory, setItemCategory] = useState<'Combo' | 'Non Veg' | 'Veg' | 'Drinks' | 'Snacks'>('Combo');
+  const [itemIsVeg, setItemIsVeg] = useState(true);
+  const [itemPrice, setItemPrice] = useState('');
+  const [itemComparePrice, setItemComparePrice] = useState('');
+  const [itemImageUrl, setItemImageUrl] = useState('');
 
   const [isAddCouponOpen, setIsAddCouponOpen] = useState(false);
   const [newCode, setNewCode] = useState('');
@@ -30,32 +51,54 @@ export default function AdminDashboard() {
 
   const totalRevenue = orders.reduce((acc, o) => acc + o.total_amount, 0);
 
+  const handleCreateMenuItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!itemName.trim() || !itemPrice) return;
+
+    const pricePaise = Math.round(parseFloat(itemPrice) * 100);
+    const comparePaise = itemComparePrice ? Math.round(parseFloat(itemComparePrice) * 100) : undefined;
+
+    addMenuItem({
+      restaurant_id: restaurants[0]?.id || 'millet-main',
+      name: itemName.trim(),
+      description: itemDesc.trim() || 'Freshly prepared wholesome millet dish.',
+      category_name: itemCategory,
+      price: pricePaise,
+      compare_at_price: comparePaise && comparePaise > pricePaise ? comparePaise : undefined,
+      is_veg: itemCategory === 'Non Veg' ? false : itemIsVeg,
+      is_available: true,
+      is_popular: itemCategory === 'Combo',
+      image_url:
+        itemImageUrl.trim() ||
+        'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80',
+    });
+
+    setIsAddMenuOpen(false);
+    setItemName('');
+    setItemDesc('');
+    setItemPrice('');
+    setItemComparePrice('');
+    setItemImageUrl('');
+  };
+
   const handleCreateCoupon = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCode || !newDiscount) return;
 
     const val = parseFloat(newDiscount);
-    const created: Coupon = {
-      id: `cp-${Date.now()}`,
+    addCoupon({
       code: newCode.toUpperCase().trim(),
       description: newDesc || 'Special campus student discount',
       discount_type: discountType,
       discount_value: discountType === 'percentage' ? val : Math.round(val * 100),
       min_order_amount: 10000,
       is_active: true,
-    };
+    });
 
-    setCoupons([created, ...coupons]);
     setIsAddCouponOpen(false);
     setNewCode('');
     setNewDesc('');
     setNewDiscount('');
-  };
-
-  const toggleCoupon = (id: string) => {
-    setCoupons((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, is_active: !c.is_active } : c))
-    );
   };
 
   if (isLoading) {
@@ -116,12 +159,20 @@ export default function AdminDashboard() {
             Campus Overview
           </button>
           <button
+            onClick={() => setActiveTab('menu')}
+            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+              activeTab === 'menu' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+            }`}
+          >
+            Menu &amp; Combos ({restaurants.reduce((acc, r) => acc + (r.items?.length || 0), 0)})
+          </button>
+          <button
             onClick={() => setActiveTab('canteens')}
             className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
               activeTab === 'canteens' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
             }`}
           >
-            Canteens ({MOCK_RESTAURANTS.length})
+            Canteens ({restaurants.length})
           </button>
           <button
             onClick={() => setActiveTab('coupons')}
@@ -151,7 +202,7 @@ export default function AdminDashboard() {
         </div>
         <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
           <p className="text-xs font-mono uppercase text-noir-500">Campus Outlets</p>
-          <p className="text-2xl font-bold font-mono text-black">{MOCK_RESTAURANTS.length}</p>
+          <p className="text-2xl font-bold font-mono text-black">{restaurants.length}</p>
           <p className="text-[11px] text-noir-500 font-mono">MILLET CAFE Kitchens</p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
@@ -215,10 +266,78 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* Tab: Menu & Combos */}
+      {activeTab === 'menu' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="font-bold text-base text-black">Menu Items &amp; Discounted Combos</h3>
+            <button
+              onClick={() => setIsAddMenuOpen(true)}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Menu / Combo</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {restaurants.flatMap((r) => r.items || []).map((item) => (
+              <div
+                key={item.id}
+                className="bg-white rounded-2xl border border-noir-200 p-4 shadow-subtle flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-noir-100 border border-noir-200 text-noir-700">
+                      {item.category_name || 'Menu'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => updateMenuItem(item.id, { is_available: !item.is_available })}
+                        className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${
+                          item.is_available !== false
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-noir-100 text-noir-500 border-noir-300'
+                        }`}
+                      >
+                        {item.is_available !== false ? 'Available' : 'Hidden'}
+                      </button>
+                      <button
+                        onClick={() => deleteMenuItem(item.id)}
+                        title="Delete item"
+                        className="p-1 text-noir-400 hover:text-red-600 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <h4 className="font-bold text-sm text-black">{item.name}</h4>
+                  <p className="text-xs text-noir-500 line-clamp-2">{item.description}</p>
+                </div>
+
+                <div className="pt-2 border-t border-noir-100 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-bold text-sm text-black">{formatCurrency(item.price)}</span>
+                    {item.compare_at_price && item.compare_at_price > item.price && (
+                      <span className="font-mono text-xs text-noir-400 line-through">
+                        {formatCurrency(item.compare_at_price)}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[10px] font-mono text-noir-400">
+                    {item.is_veg ? 'VEG' : 'NON-VEG'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Tab: Canteens */}
       {activeTab === 'canteens' && (
         <div className="bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle divide-y divide-noir-100">
-          {MOCK_RESTAURANTS.map((r) => (
+          {restaurants.map((r) => (
             <div key={r.id} className="p-4 sm:p-5 flex items-center justify-between gap-4 text-xs">
               <div className="flex items-center gap-4">
                 <img src={r.cover_image} alt={r.name} className="w-14 h-14 rounded-xl object-cover" />
@@ -304,8 +423,9 @@ export default function AdminDashboard() {
                   <th className="p-4">Location & Desk</th>
                   <th className="p-4">Outlet</th>
                   <th className="p-4">Amount</th>
-                  <th className="p-4">Status</th>
+                  <th className="p-4">Tracking Stage</th>
                   <th className="p-4">Time</th>
+                  <th className="p-4">Order Page</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-noir-100">
@@ -316,20 +436,153 @@ export default function AdminDashboard() {
                       {o.customer_name} ({o.student_roll_no || 'Student'})
                     </td>
                     <td className="p-4 font-semibold text-black">
-                      {o.delivery_address.room_number || 'Desk'}, {o.delivery_address.building_name}
+                      {o.delivery_address.building_name}
                     </td>
                     <td className="p-4">{o.restaurant_name}</td>
                     <td className="p-4 font-mono font-bold">{formatCurrency(o.total_amount)}</td>
                     <td className="p-4">
-                      <span className="font-mono uppercase text-[10px] bg-noir-100 px-2 py-0.5 rounded border border-noir-300">
-                        {o.status}
-                      </span>
+                      <select
+                        value={o.status}
+                        onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)}
+                        className="p-1.5 rounded-lg border border-noir-300 text-[11px] font-mono bg-white"
+                      >
+                        {ORDER_STAGES.map((s) => (
+                          <option key={s.key} value={s.key}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td className="p-4 text-noir-400 font-mono">{formatDate(o.created_at)}</td>
+                    <td className="p-4">
+                      <Link
+                        href={`/orders/${o.id}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black text-white text-[11px] font-semibold hover:bg-noir-800 transition-colors"
+                      >
+                        <span>Track</span>
+                        <ArrowUpRight className="w-3 h-3" />
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Add Menu / Combo Modal */}
+      {isAddMenuOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-noir-200 shadow-2xl space-y-4">
+            <h3 className="font-bold text-base text-black">Add Menu Item / Combo</h3>
+
+            <form onSubmit={handleCreateMenuItem} className="space-y-3">
+              <div>
+                <label className="text-xs font-mono uppercase text-noir-500">Item / Combo Name</label>
+                <input
+                  type="text"
+                  required
+                  value={itemName}
+                  onChange={(e) => setItemName(e.target.value)}
+                  placeholder="e.g. Millet Power Combo"
+                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-mono uppercase text-noir-500">Category</label>
+                  <select
+                    value={itemCategory}
+                    onChange={(e) => setItemCategory(e.target.value as typeof itemCategory)}
+                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                  >
+                    <option value="Combo">Combo</option>
+                    <option value="Veg">Veg</option>
+                    <option value="Non Veg">Non Veg</option>
+                    <option value="Drinks">Drinks</option>
+                    <option value="Snacks">Snacks</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-mono uppercase text-noir-500">Dietary</label>
+                  <select
+                    value={itemIsVeg ? 'veg' : 'non-veg'}
+                    onChange={(e) => setItemIsVeg(e.target.value === 'veg')}
+                    disabled={itemCategory === 'Non Veg'}
+                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                  >
+                    <option value="veg">Veg</option>
+                    <option value="non-veg">Non Veg</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-mono uppercase text-noir-500">Selling Price (₹)</label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    value={itemPrice}
+                    onChange={(e) => setItemPrice(e.target.value)}
+                    placeholder="e.g. 199"
+                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-mono uppercase text-noir-500">Original Price (₹)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={itemComparePrice}
+                    onChange={(e) => setItemComparePrice(e.target.value)}
+                    placeholder="Optional (for discount)"
+                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-mono uppercase text-noir-500">Description</label>
+                <textarea
+                  rows={2}
+                  value={itemDesc}
+                  onChange={(e) => setItemDesc(e.target.value)}
+                  placeholder="Describe the dish or combo items..."
+                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-mono uppercase text-noir-500">Image URL (Optional)</label>
+                <input
+                  type="url"
+                  value={itemImageUrl}
+                  onChange={(e) => setItemImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddMenuOpen(false)}
+                  className="flex-1 py-2.5 rounded-full border border-noir-300 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2.5 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800"
+                >
+                  Save Item
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

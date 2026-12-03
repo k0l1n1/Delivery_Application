@@ -4,6 +4,7 @@ import { ThemeProvider } from '@/lib/store/theme-context';
 import { AuthProvider } from '@/lib/store/auth-context';
 import { CartProvider } from '@/lib/store/cart-store';
 import { OrderProvider } from '@/lib/store/order-store';
+import { MenuProvider } from '@/lib/store/menu-store';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import Script from 'next/script';
@@ -29,11 +30,13 @@ export default function RootLayout({
         <ThemeProvider>
           <AuthProvider>
             <CartProvider>
-              <OrderProvider>
-                <Navbar />
-                <main className="flex-1 w-full">{children}</main>
-                <Footer />
-              </OrderProvider>
+              <MenuProvider>
+                <OrderProvider>
+                  <Navbar />
+                  <main className="flex-1 w-full">{children}</main>
+                  <Footer />
+                </OrderProvider>
+              </MenuProvider>
             </CartProvider>
           </AuthProvider>
         </ThemeProvider>
