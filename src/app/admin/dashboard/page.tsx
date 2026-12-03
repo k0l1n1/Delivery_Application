@@ -121,9 +121,6 @@ export default function AdminDashboard() {
   }, [siteSettings]);
 
   const totalRevenue = orders.reduce((acc, o) => acc + o.total_amount, 0);
-  const avgOrderValue = orders.length > 0 ? Math.round(totalRevenue / orders.length) : 0;
-  const deliveredCount = orders.filter((o) => o.status === 'delivered').length;
-  const fulfillmentRate = orders.length > 0 ? Math.round((deliveredCount / orders.length) * 100) : 100;
   const totalMenuCount = restaurants.reduce((acc, r) => acc + (r.items?.length || 0), 0);
 
   const openAddMenuModal = () => {
@@ -341,34 +338,16 @@ export default function AdminDashboard() {
       );
     });
 
-  const barData = [
-    { label: '1', activity: 34, goal: 58 },
-    { label: '2', activity: 46, goal: 78 },
-    { label: '3', activity: 54, goal: 90 },
-    { label: '4', activity: 32, goal: 54 },
-    { label: '5', activity: 32, goal: 54 },
-    { label: '6', activity: 26, goal: 42 },
-    { label: '7', activity: 48, goal: 78 },
-    { label: '8', activity: 48, goal: 78 },
-    { label: '9', activity: 35, goal: 60 },
-    { label: '10', activity: 46, goal: 78 },
-  ];
-
-  const sparkBars = [38, 52, 34, 62, 48, 72, 56, 44, 68, 86, 54, 42];
-  const ringRadius = 42;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCircumference - (fulfillmentRate / 100) * ringCircumference;
-
   return (
     <div className="min-h-[calc(100vh-5rem)] bg-[#F6F8FC] dark:bg-[#09090B] flex transition-colors">
-      {/* Left Deep Indigo/Navy Sidebar */}
+      {/* Left Black Monochrome Sidebar */}
       {sidebarOpen && (
-        <aside className="w-60 shrink-0 bg-[#130B43] text-white flex flex-col justify-between p-5 border-r border-white/10">
+        <aside className="w-60 shrink-0 bg-black dark:bg-[#0A0A0A] text-white flex flex-col justify-between p-5 border-r border-noir-800">
           <div className="space-y-8">
             {/* Sidebar Brand */}
             <div className="flex items-center gap-2.5 px-1">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-sm">
-                <ShieldCheck className="w-4 h-4 text-white" />
+              <div className="w-8 h-8 rounded-xl bg-white text-black flex items-center justify-center shadow-sm">
+                <ShieldCheck className="w-4 h-4" />
               </div>
               <span className="font-bold text-base tracking-tight text-white truncate">
                 {siteSettings.brandName}
@@ -385,8 +364,8 @@ export default function AdminDashboard() {
                     onClick={() => setActiveTab(nav.id)}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
                       isActive
-                        ? 'bg-white/10 text-[#38BDF8]'
-                        : 'text-white/70 hover:text-white hover:bg-white/5'
+                        ? 'bg-white/15 text-white'
+                        : 'text-white/65 hover:text-white hover:bg-white/5'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -410,7 +389,7 @@ export default function AdminDashboard() {
               setActiveTab('menu');
               openAddMenuModal();
             }}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#00C2FF] hover:bg-[#0EA5E9] text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors keep-black"
+            className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-noir-200 text-black text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors keep-black"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add new entry</span>
@@ -442,7 +421,7 @@ export default function AdminDashboard() {
               <span className="text-xs font-semibold text-black dark:text-white">
                 {user?.full_name || 'Admin'}
               </span>
-              <div className="w-8 h-8 rounded-full bg-[#130B43] text-white flex items-center justify-center text-xs font-bold font-mono">
+              <div className="w-8 h-8 rounded-full bg-black text-white dark:bg-white dark:text-black flex items-center justify-center text-xs font-bold font-mono">
                 {(user?.full_name || 'A').charAt(0)}
               </div>
             </div>
@@ -456,244 +435,110 @@ export default function AdminDashboard() {
             <div className="space-y-6">
               {/* Top 4 KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs flex flex-col justify-between gap-4">
-                  <div>
-                    <p className="text-2xl font-extrabold font-mono text-[#130B43] dark:text-white">
-                      {orders.length}
-                    </p>
-                    <p className="text-xs text-noir-500 mt-0.5">Number of Orders</p>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-emerald-500">↑ 25%</span>
-                    <div className="w-10 h-10 rounded-xl bg-amber-400 text-white flex items-center justify-center shadow-xs">
-                      <ShoppingBag className="w-4 h-4" />
-                    </div>
-                  </div>
+                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs space-y-1">
+                  <p className="text-xs font-mono uppercase text-noir-500">Gross Volume</p>
+                  <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
+                    {formatCurrency(totalRevenue)}
+                  </p>
+                  <p className="text-[11px] text-emerald-600 font-mono">All campus blocks</p>
                 </div>
 
-                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs flex flex-col justify-between gap-4">
-                  <div>
-                    <p className="text-2xl font-extrabold font-mono text-[#130B43] dark:text-white">
-                      {formatCurrency(totalRevenue)}
-                    </p>
-                    <p className="text-xs text-noir-500 mt-0.5">Sales Revenue</p>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-emerald-500">↑ 15%</span>
-                    <div className="w-10 h-10 rounded-xl bg-cyan-400 text-white flex items-center justify-center shadow-xs">
-                      <TrendingUp className="w-4 h-4" />
-                    </div>
-                  </div>
+                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs space-y-1">
+                  <p className="text-xs font-mono uppercase text-noir-500">Campus Outlets</p>
+                  <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
+                    {restaurants.length}
+                  </p>
+                  <p className="text-[11px] text-noir-500 font-mono">{siteSettings.brandName} Kitchen</p>
                 </div>
 
-                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs flex flex-col justify-between gap-4">
-                  <div>
-                    <p className="text-2xl font-extrabold font-mono text-[#130B43] dark:text-white">
-                      {formatCurrency(avgOrderValue)}
-                    </p>
-                    <p className="text-xs text-noir-500 mt-0.5">Average Order</p>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-emerald-500">↑ 8%</span>
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-xs">
-                      <IndianRupee className="w-4 h-4" />
-                    </div>
-                  </div>
+                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs space-y-1">
+                  <p className="text-xs font-mono uppercase text-noir-500">In Transit Orders</p>
+                  <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
+                    {orders.filter((o) => o.status === 'out_for_delivery').length}
+                  </p>
+                  <p className="text-[11px] text-noir-500 font-mono">Active on delivery route</p>
                 </div>
 
-                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs flex flex-col justify-between gap-4">
-                  <div>
-                    <p className="text-2xl font-extrabold font-mono text-[#130B43] dark:text-white">
-                      {totalMenuCount}
-                    </p>
-                    <p className="text-xs text-noir-500 mt-0.5">Active Menu Items</p>
-                  </div>
-                  <div className="flex items-end gap-1 h-9">
-                    {sparkBars.map((h, i) => (
-                      <div
-                        key={i}
-                        style={{ height: `${h}%` }}
-                        className="flex-1 rounded-t-sm bg-gradient-to-t from-violet-600 to-indigo-400"
-                      />
-                    ))}
-                  </div>
+                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs space-y-1">
+                  <p className="text-xs font-mono uppercase text-noir-500">Total Deliveries</p>
+                  <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
+                    {orders.length}
+                  </p>
+                  <p className="text-[11px] text-emerald-600 font-mono">Live order tracking</p>
                 </div>
               </div>
 
-              {/* Charts + Right Activity Feed */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-                {/* Left 8 Columns: Overview Bar Chart + 2 Bottom Cards */}
-                <div className="xl:col-span-8 space-y-6">
-                  {/* Dual Bar Chart */}
-                  <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-6 shadow-2xs space-y-6">
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-bold text-sm text-[#130B43] dark:text-white">Cafe Overview</h3>
-                      <div className="flex items-center gap-4 text-[11px] text-noir-500">
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-cyan-400" /> Activity
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-[#2E1A8A]" /> Goal
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="h-48 flex items-end justify-between gap-2 sm:gap-4 pt-4 border-b border-noir-100 dark:border-noir-800 pb-2">
-                      {barData.map((d) => (
-                        <div key={d.label} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                          <div className="flex items-end gap-1 w-full justify-center h-full">
-                            <div
-                              style={{ height: `${d.activity}%` }}
-                              className="w-2 sm:w-2.5 rounded-t-full bg-gradient-to-t from-cyan-400 to-sky-400"
-                            />
-                            <div
-                              style={{ height: `${d.goal}%` }}
-                              className="w-2 sm:w-2.5 rounded-t-full bg-gradient-to-t from-blue-600 to-[#1E116A]"
-                            />
-                          </div>
-                          <span className="text-[10px] font-mono text-noir-400">{d.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Bottom 2 Cards */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Fulfillment Ring */}
-                    <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-6 shadow-2xs space-y-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-bold text-sm text-[#130B43] dark:text-white">Order Fulfillment</h3>
-                        <span className="text-[11px] text-noir-400 font-mono">Live</span>
-                      </div>
-                      <div className="flex items-center gap-6">
-                        <div className="relative w-28 h-28 shrink-0">
-                          <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                            <circle
-                              cx="50"
-                              cy="50"
-                              r={ringRadius}
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="8"
-                              className="text-noir-100 dark:text-noir-800"
-                            />
-                            <circle
-                              cx="50"
-                              cy="50"
-                              r={ringRadius}
-                              fill="none"
-                              stroke="url(#ringGrad)"
-                              strokeWidth="8"
-                              strokeLinecap="round"
-                              strokeDasharray={ringCircumference}
-                              strokeDashoffset={ringOffset}
-                            />
-                            <defs>
-                              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                <stop offset="0%" stopColor="#00C2FF" />
-                                <stop offset="100%" stopColor="#3B23B5" />
-                              </linearGradient>
-                            </defs>
-                          </svg>
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <span className="text-xl font-extrabold font-mono text-[#130B43] dark:text-white">
-                              {fulfillmentRate}%
-                            </span>
-                          </div>
-                        </div>
-                        <div className="space-y-1.5">
-                          <p className="text-[11px] text-noir-400">System status</p>
-                          <p className="text-xs font-bold font-mono text-[#130B43] dark:text-white flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                            OPTIMUM
-                          </p>
-                          <p className="text-[11px] text-noir-500">
-                            {deliveredCount} of {orders.length} orders delivered
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Order Analytics Area Chart */}
-                    <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-6 shadow-2xs space-y-4">
-                      <h3 className="font-bold text-sm text-[#130B43] dark:text-white">Sales Analytics</h3>
-                      <div className="h-32 w-full">
-                        <svg viewBox="0 0 240 100" className="w-full h-full overflow-visible">
-                          <defs>
-                            <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.35" />
-                              <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.0" />
-                            </linearGradient>
-                          </defs>
-                          <path
-                            d="M0 70 Q 30 45, 60 55 T 110 30 T 165 65 T 210 35 L 240 42 L 240 100 L 0 100 Z"
-                            fill="url(#areaGrad)"
-                          />
-                          <path
-                            d="M0 70 Q 30 45, 60 55 T 110 30 T 165 65 T 210 35 L 240 42"
-                            fill="none"
-                            stroke="#64748B"
-                            strokeWidth="2"
-                          />
-                          <circle cx="195" cy="40" r="4" fill="#3B23B5" stroke="#FFFFFF" strokeWidth="2" />
-                        </svg>
-                      </div>
-                      <div className="flex justify-between text-[10px] font-mono text-noir-400 px-1">
-                        <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right 4 Columns: Recent Activity Feed */}
-                <div className="xl:col-span-4 space-y-4">
+              {/* Recent Orders + Quick Controls */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white dark:bg-[#121216] p-6 rounded-3xl border border-noir-200/70 dark:border-noir-800 shadow-2xs space-y-4">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-mono text-noir-400">
-                      {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </p>
+                    <h3 className="font-bold text-sm text-black dark:text-white">Recent Orders</h3>
                     <button
                       onClick={() => setActiveTab('orders')}
-                      className="text-xs font-semibold text-[#3B23B5] dark:text-cyan-400 hover:underline"
+                      className="text-xs font-mono text-noir-500 hover:text-black dark:hover:text-white"
                     >
-                      All Orders →
+                      Manage all →
                     </button>
                   </div>
-
-                  <div className="space-y-3">
-                    {orders.slice(0, 5).map((o, idx) => (
+                  <div className="divide-y divide-noir-100 dark:divide-noir-800">
+                    {orders.slice(0, 5).map((o) => (
                       <Link
                         key={o.id}
                         href={`/orders/${o.id}`}
-                        className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-4 shadow-2xs flex items-center justify-between gap-3 hover:border-cyan-400 transition-colors"
+                        className="py-2.5 flex items-center justify-between text-xs hover:opacity-80 transition-opacity"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                              idx % 2 === 0
-                                ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40'
-                                : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40'
-                            }`}
-                          >
-                            {idx % 2 === 0 ? (
-                              <ArrowUpRight className="w-4 h-4" />
-                            ) : (
-                              <ArrowDownLeft className="w-4 h-4" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-[#130B43] dark:text-white truncate">
-                              Order #{o.order_number}
-                            </p>
-                            <p className="text-[11px] text-noir-500 truncate">
-                              {o.customer_name} • {o.delivery_address.building_name}
-                            </p>
-                          </div>
+                        <div>
+                          <span className="font-mono font-bold text-black dark:text-white">#{o.order_number}</span>
+                          <p className="text-noir-500">
+                            {o.customer_name} • {o.delivery_address.building_name}
+                          </p>
                         </div>
-                        <span className="font-mono text-xs font-bold text-black dark:text-white shrink-0">
-                          {formatCurrency(o.total_amount)}
-                        </span>
+                        <div className="text-right">
+                          <span className="font-mono font-bold text-black dark:text-white">{formatCurrency(o.total_amount)}</span>
+                          <p className="text-[10px] uppercase font-mono text-noir-400">{o.status}</p>
+                        </div>
                       </Link>
                     ))}
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-[#121216] p-6 rounded-3xl border border-noir-200/70 dark:border-noir-800 shadow-2xs space-y-4">
+                  <h3 className="font-bold text-sm text-black dark:text-white">Quick Controls</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <button
+                      onClick={() => {
+                        setActiveTab('menu');
+                        openAddMenuModal();
+                      }}
+                      className="p-4 rounded-2xl border border-noir-200 dark:border-noir-800 hover:border-black dark:hover:border-white text-left space-y-1 transition-colors"
+                    >
+                      <p className="font-bold text-black dark:text-white">+ Add Menu / Combo</p>
+                      <p className="text-[11px] text-noir-500">Create dish or discounted combo</p>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveTab('coupons');
+                        openAddCouponModal();
+                      }}
+                      className="p-4 rounded-2xl border border-noir-200 dark:border-noir-800 hover:border-black dark:hover:border-white text-left space-y-1 transition-colors"
+                    >
+                      <p className="font-bold text-black dark:text-white">+ Issue Coupon</p>
+                      <p className="text-[11px] text-noir-500">Create flat or % discount code</p>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('storefront')}
+                      className="p-4 rounded-2xl border border-noir-200 dark:border-noir-800 hover:border-black dark:hover:border-white text-left space-y-1 transition-colors"
+                    >
+                      <p className="font-bold text-black dark:text-white">Edit Storefront</p>
+                      <p className="text-[11px] text-noir-500">Brand, headings &amp; locations</p>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('orders')}
+                      className="p-4 rounded-2xl border border-noir-200 dark:border-noir-800 hover:border-black dark:hover:border-white text-left space-y-1 transition-colors"
+                    >
+                      <p className="font-bold text-black dark:text-white">Update Tracking</p>
+                      <p className="text-[11px] text-noir-500">Edit live status for any order</p>
+                    </button>
                   </div>
                 </div>
               </div>
