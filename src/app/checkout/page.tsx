@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/lib/store/cart-store';
@@ -16,6 +16,8 @@ import {
   Loader2,
   Lock,
   ArrowRight,
+  AlertCircle,
+  X,
 } from 'lucide-react';
 
 declare global {
@@ -50,6 +52,11 @@ export default function CheckoutPage() {
   const [studentRoll, setStudentRoll] = useState(user?.roll_number || '');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isAddAddressModalOpen, setIsAddAddressModalOpen] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ address?: string; name?: string; phone?: string }>({});
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  const addressSectionRef = useRef<HTMLDivElement>(null);
+  const recipientSectionRef = useRef<HTMLDivElement>(null);
 
   // New address form
   const [newBuildingName, setNewBuildingName] = useState(DELIVERY_LOCATIONS[0]);
@@ -147,22 +154,35 @@ export default function CheckoutPage() {
     setIsAddAddressModalOpen(false);
     setNewRoom('');
     setNewLandmark('');
+    setFieldErrors((prev) => ({ ...prev, address: undefined }));
+    setCheckoutError(null);
   };
 
   const handlePlaceOrder = async () => {
+    const errors: { address?: string; name?: string; phone?: string } = {};
     if (!selectedAddress) {
-      alert('Please select or register your delivery address.');
-      return;
+      errors.address = 'Please select or add a delivery location.';
     }
     if (!customerName.trim()) {
-      alert('Please enter the recipient full name.');
-      return;
+      errors.name = 'Full name is required.';
     }
     if (customerPhone.replace(/\D/g, '').length < 10) {
-      alert('Please enter a valid 10-digit phone number for delivery.');
+      errors.phone = 'Enter a valid 10-digit phone number.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setCheckoutError('Please complete the highlighted required fields before confirming.');
+      if (errors.address) {
+        addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        recipientSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
 
+    setFieldErrors({});
+    setCheckoutError(null);
     setIsProcessing(true);
 
     try {
@@ -209,7 +229,7 @@ export default function CheckoutPage() {
             if (verifyData.success) {
               completeAndRedirectOrder('razorpay', 'completed');
             } else {
-              alert('Payment verification failed. Please try again.');
+              setCheckoutError('Payment verification failed. Please try again.');
               setIsProcessing(false);
             }
           },
@@ -224,7 +244,7 @@ export default function CheckoutPage() {
         const rzp = new window.Razorpay(options);
         rzp.open();
         rzp.on('payment.failed', (resp: any) => {
-          alert(`Payment failed: ${resp.error.description}`);
+          setCheckoutError(`Payment failed: ${resp.error.description}`);
           setIsProcessing(false);
         });
       } else {
@@ -246,7 +266,7 @@ export default function CheckoutPage() {
         }
       }
     } catch (err: any) {
-      alert(`Checkout failed: ${err.message}`);
+      setCheckoutError(`Checkout failed: ${err.message}`);
       setIsProcessing(false);
     }
   };
@@ -298,7 +318,12 @@ export default function CheckoutPage() {
         {/* Left Form: Delivery Address & Payment */}
         <div className="lg:col-span-7 space-y-6">
           {/* Step 1: Address Selection */}
-          <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-4">
+          <div
+            ref={addressSectionRef}
+            className={`bg-white rounded-3xl border p-6 shadow-subtle space-y-4 transition-colors ${
+              fieldErrors.address ? '!border-red-500' : 'border-noir-200'
+            }`}
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-full bg-black text-white flex items-center justify-center text-xs font-mono">
@@ -317,7 +342,11 @@ export default function CheckoutPage() {
             </div>
 
             {addresses.length === 0 ? (
-              <div className="p-6 text-center bg-noir-50 rounded-2xl border border-dashed border-noir-300 space-y-2">
+              <div
+                className={`p-6 text-center bg-noir-50 rounded-2xl border border-dashed space-y-2 ${
+                  fieldErrors.address ? '!border-red-500' : 'border-noir-300'
+                }`}
+              >
                 <p className="text-xs font-semibold text-black">No delivery address saved yet</p>
                 <button
                   type="button"
@@ -334,7 +363,10 @@ export default function CheckoutPage() {
                   return (
                     <div
                       key={addr.id}
-                      onClick={() => setSelectedAddressId(addr.id)}
+                      onClick={() => {
+                        setSelectedAddressId(addr.id);
+                        setFieldErrors((prev) => ({ ...prev, address: undefined }));
+                      }}
                       className={`p-4 rounded-2xl border text-xs cursor-pointer transition-colors space-y-1.5 ${
                         isSelected
                           ? 'border-black bg-noir-50 text-black shadow-sm'
@@ -359,10 +391,22 @@ export default function CheckoutPage() {
                 })}
               </div>
             )}
+
+            {fieldErrors.address && (
+              <p className="flex items-center gap-1.5 text-xs font-mono text-red-600 dark:text-red-400">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{fieldErrors.address}</span>
+              </p>
+            )}
           </div>
 
           {/* Step 2: Student Roll No & Instructions */}
-          <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-4">
+          <div
+            ref={recipientSectionRef}
+            className={`bg-white rounded-3xl border p-6 shadow-subtle space-y-4 transition-colors ${
+              fieldErrors.name || fieldErrors.phone ? '!border-red-500' : 'border-noir-200'
+            }`}
+          >
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-full bg-black text-white flex items-center justify-center text-xs font-mono">
                 2
@@ -378,10 +422,20 @@ export default function CheckoutPage() {
                     type="text"
                     required
                     value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
+                    onChange={(e) => {
+                      setCustomerName(e.target.value);
+                      if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                    }}
                     placeholder="Enter your name"
-                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                    className={`w-full mt-1 p-2.5 rounded-xl border text-xs ${
+                      fieldErrors.name ? '!border-red-500' : 'border-noir-300'
+                    }`}
                   />
+                  {fieldErrors.name && (
+                    <p className="text-[11px] font-mono text-red-600 dark:text-red-400 mt-1">
+                      {fieldErrors.name}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="text-xs font-mono uppercase text-noir-500">Phone Number</label>
@@ -389,10 +443,20 @@ export default function CheckoutPage() {
                     type="tel"
                     required
                     value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    onChange={(e) => {
+                      setCustomerPhone(e.target.value);
+                      if (fieldErrors.phone) setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                    }}
                     placeholder="Enter phone number"
-                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                    className={`w-full mt-1 p-2.5 rounded-xl border text-xs font-mono ${
+                      fieldErrors.phone ? '!border-red-500' : 'border-noir-300'
+                    }`}
                   />
+                  {fieldErrors.phone && (
+                    <p className="text-[11px] font-mono text-red-600 dark:text-red-400 mt-1">
+                      {fieldErrors.phone}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -506,6 +570,26 @@ export default function CheckoutPage() {
                 <span className="font-mono">{formatCurrency(totalAmount)}</span>
               </div>
             </div>
+
+            {checkoutError && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 p-3 text-xs text-red-700 dark:text-red-300 flex items-start justify-between gap-2"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{checkoutError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutError(null)}
+                  aria-label="Dismiss message"
+                  className="text-red-500 hover:text-red-700 dark:hover:text-red-200"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             <button
               onClick={handlePlaceOrder}
