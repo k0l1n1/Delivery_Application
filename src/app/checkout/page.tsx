@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
+import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency, generateOrderNumber, validatePhoneNumber } from '@/lib/utils';
 import { PaymentMethod } from '@/types/database';
-import { DELIVERY_LOCATIONS } from '@/lib/data/mock-data';
 import {
   CreditCard,
   Check,
@@ -41,6 +41,8 @@ export default function CheckoutPage() {
   } = useCart();
   const { addresses, addAddress, user, isLoading: authLoading } = useAuth();
   const { createOrder } = useOrders();
+  const { siteSettings } = useMenu();
+  const deliveryLocations = siteSettings.deliveryLocations;
 
   const [customerName, setCustomerName] = useState(user?.full_name || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
@@ -59,7 +61,7 @@ export default function CheckoutPage() {
   const recipientSectionRef = useRef<HTMLDivElement>(null);
 
   // New delivery location form
-  const [newBuildingName, setNewBuildingName] = useState(DELIVERY_LOCATIONS[0]);
+  const [newBuildingName, setNewBuildingName] = useState(deliveryLocations[0] || '');
 
   // Sync user profile once authenticated
   useEffect(() => {
@@ -645,7 +647,7 @@ export default function CheckoutPage() {
                   onChange={(e) => setNewBuildingName(e.target.value)}
                   className="w-full mt-1 p-3 rounded-xl border border-noir-300 text-xs bg-white"
                 >
-                  {DELIVERY_LOCATIONS.map((b) => (
+                  {deliveryLocations.map((b) => (
                     <option key={b} value={b}>
                       {b}
                     </option>

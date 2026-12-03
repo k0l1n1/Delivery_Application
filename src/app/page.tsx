@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
-  const { restaurants } = useMenu();
+  const { restaurants, siteSettings } = useMenu();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
@@ -115,7 +115,7 @@ export default function HomePage() {
       <div className="space-y-4">
         <div className="flex items-baseline justify-between">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-black dark:text-white transition-colors">
-            Food Menu
+            {siteSettings.menuTitle}
           </h1>
         </div>
 

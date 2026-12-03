@@ -2,14 +2,34 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Restaurant, FoodItem, Coupon } from '@/types/database';
-import { MOCK_RESTAURANTS, MOCK_COUPONS } from '@/lib/data/mock-data';
+import { MOCK_RESTAURANTS, MOCK_COUPONS, DELIVERY_LOCATIONS } from '@/lib/data/mock-data';
+
+export interface SiteSettings {
+  brandName: string;
+  menuTitle: string;
+  footerTagline: string;
+  operatingHours: string;
+  deliveryLocations: string[];
+}
+
+const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  brandName: 'MILLET CAFE',
+  menuTitle: 'Food Menu',
+  footerTagline:
+    'Organic millet bowls, curated wholesome combos, stone-ground rolls, and cold-pressed drinks delivered straight to your campus desk, building, and study hub.',
+  operatingHours: 'Operating 7:00 AM – 11:00 PM • Fast campus-wide delivery.',
+  deliveryLocations: DELIVERY_LOCATIONS,
+};
 
 interface MenuContextType {
   restaurants: Restaurant[];
   coupons: Coupon[];
+  siteSettings: SiteSettings;
   addMenuItem: (item: Omit<FoodItem, 'id' | 'slug'> & { restaurant_id?: string }) => void;
   updateMenuItem: (id: string, updates: Partial<FoodItem>) => void;
   deleteMenuItem: (id: string) => void;
+  updateOutlet: (id: string, updates: Partial<Restaurant>) => void;
+  updateSiteSettings: (updates: Partial<SiteSettings>) => void;
   addCoupon: (coupon: Omit<Coupon, 'id'>) => void;
   updateCoupon: (id: string, updates: Partial<Coupon>) => void;
   deleteCoupon: (id: string) => void;
@@ -20,10 +40,12 @@ const MenuContext = createContext<MenuContextType | undefined>(undefined);
 
 const RESTAURANTS_STORAGE_KEY = 'millet_menu_restaurants';
 const COUPONS_STORAGE_KEY = 'millet_menu_coupons';
+const SETTINGS_STORAGE_KEY = 'millet_site_settings';
 
 export function MenuProvider({ children }: { children: React.ReactNode }) {
   const [restaurants, setRestaurants] = useState<Restaurant[]>(MOCK_RESTAURANTS);
   const [coupons, setCoupons] = useState<Coupon[]>(MOCK_COUPONS);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
   useEffect(() => {
     try {
@@ -47,6 +69,13 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         const parsedCoupons = JSON.parse(savedCoupons);
         if (Array.isArray(parsedCoupons)) {
           setCoupons(parsedCoupons);
+        }
+      }
+      const savedSettings = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (savedSettings) {
+        const parsedSettings = JSON.parse(savedSettings);
+        if (parsedSettings && typeof parsedSettings === 'object') {
+          setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...parsedSettings });
         }
       }
     } catch {
@@ -106,6 +135,17 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     persistRestaurants(updated);
   };
 
+  const updateOutlet = (id: string, updates: Partial<Restaurant>) => {
+    const updated = restaurants.map((r) => (r.id === id ? { ...r, ...updates } : r));
+    persistRestaurants(updated);
+  };
+
+  const updateSiteSettings = (updates: Partial<SiteSettings>) => {
+    const updated = { ...siteSettings, ...updates };
+    setSiteSettings(updated);
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(updated));
+  };
+
   const addCoupon = (couponData: Omit<Coupon, 'id'>) => {
     const created: Coupon = {
       ...couponData,
@@ -136,9 +176,12 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       value={{
         restaurants,
         coupons,
+        siteSettings,
         addMenuItem,
         updateMenuItem,
         deleteMenuItem,
+        updateOutlet,
+        updateSiteSettings,
         addCoupon,
         updateCoupon,
         deleteCoupon,

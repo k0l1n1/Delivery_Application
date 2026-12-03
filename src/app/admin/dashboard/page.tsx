@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
@@ -16,6 +16,14 @@ import {
   Trash2,
   ArrowUpRight,
   Pencil,
+  LayoutDashboard,
+  UtensilsCrossed,
+  Store,
+  TicketPercent,
+  Truck,
+  SlidersHorizontal,
+  Check,
+  ExternalLink,
 } from 'lucide-react';
 
 const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
@@ -27,12 +35,28 @@ const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
   { key: 'delivered', label: 'Delivered to Doorstep' },
 ];
 
+type AdminTab = 'overview' | 'menu' | 'canteens' | 'coupons' | 'orders' | 'storefront';
+
 export default function AdminDashboard() {
   const { user, isLoading } = useAuth();
   const { orders, updateOrderStatus } = useOrders();
-  const { restaurants, coupons, addMenuItem, updateMenuItem, deleteMenuItem, addCoupon, updateCoupon, deleteCoupon, toggleCoupon } = useMenu();
+  const {
+    restaurants,
+    coupons,
+    siteSettings,
+    addMenuItem,
+    updateMenuItem,
+    deleteMenuItem,
+    updateOutlet,
+    updateSiteSettings,
+    addCoupon,
+    updateCoupon,
+    deleteCoupon,
+    toggleCoupon,
+  } = useMenu();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'menu' | 'canteens' | 'coupons' | 'orders'>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [menuSearch, setMenuSearch] = useState('');
 
   // Add / Edit Menu / Combo modal state
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
@@ -45,6 +69,7 @@ export default function AdminDashboard() {
   const [itemComparePrice, setItemComparePrice] = useState('');
   const [itemImageUrl, setItemImageUrl] = useState('');
 
+  // Add / Edit Coupon modal state
   const [isAddCouponOpen, setIsAddCouponOpen] = useState(false);
   const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
   const [newCode, setNewCode] = useState('');
@@ -53,7 +78,44 @@ export default function AdminDashboard() {
   const [discountType, setDiscountType] = useState<'percentage' | 'flat'>('flat');
   const [newMinOrder, setNewMinOrder] = useState('100');
 
+  // Outlet settings form state
+  const mainOutlet = restaurants[0];
+  const [outletName, setOutletName] = useState(mainOutlet?.name || '');
+  const [outletAddress, setOutletAddress] = useState(mainOutlet?.address || '');
+  const [outletFee, setOutletFee] = useState(String(Math.round((mainOutlet?.delivery_fee || 0) / 100)));
+  const [outletMinOrder, setOutletMinOrder] = useState(String(Math.round((mainOutlet?.minimum_order || 0) / 100)));
+  const [outletOpenTime, setOutletOpenTime] = useState(mainOutlet?.opening_time || '07:00 AM');
+  const [outletCloseTime, setOutletCloseTime] = useState(mainOutlet?.closing_time || '11:00 PM');
+  const [outletSaved, setOutletSaved] = useState(false);
+
+  // Storefront settings form state
+  const [brandName, setBrandName] = useState(siteSettings.brandName);
+  const [menuTitle, setMenuTitle] = useState(siteSettings.menuTitle);
+  const [footerTagline, setFooterTagline] = useState(siteSettings.footerTagline);
+  const [operatingHours, setOperatingHours] = useState(siteSettings.operatingHours);
+  const [newLocationInput, setNewLocationInput] = useState('');
+  const [storefrontSaved, setStorefrontSaved] = useState(false);
+
+  useEffect(() => {
+    if (mainOutlet) {
+      setOutletName(mainOutlet.name);
+      setOutletAddress(mainOutlet.address);
+      setOutletFee(String(Math.round((mainOutlet.delivery_fee || 0) / 100)));
+      setOutletMinOrder(String(Math.round((mainOutlet.minimum_order || 0) / 100)));
+      setOutletOpenTime(mainOutlet.opening_time || '07:00 AM');
+      setOutletCloseTime(mainOutlet.closing_time || '11:00 PM');
+    }
+  }, [mainOutlet]);
+
+  useEffect(() => {
+    setBrandName(siteSettings.brandName);
+    setMenuTitle(siteSettings.menuTitle);
+    setFooterTagline(siteSettings.footerTagline);
+    setOperatingHours(siteSettings.operatingHours);
+  }, [siteSettings]);
+
   const totalRevenue = orders.reduce((acc, o) => acc + o.total_amount, 0);
+  const totalMenuCount = restaurants.reduce((acc, r) => acc + (r.items?.length || 0), 0);
 
   const openAddMenuModal = () => {
     setEditingItemId(null);
@@ -104,7 +166,7 @@ export default function AdminDashboard() {
       updateMenuItem(editingItemId, payload);
     } else {
       addMenuItem({
-        restaurant_id: restaurants[0]?.id || 'millet-main',
+        restaurant_id: mainOutlet?.id || 'millet-main',
         is_available: true,
         ...payload,
       });
@@ -174,6 +236,50 @@ export default function AdminDashboard() {
     setNewMinOrder('100');
   };
 
+  const handleSaveOutlet = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mainOutlet) return;
+    updateOutlet(mainOutlet.id, {
+      name: outletName.trim() || mainOutlet.name,
+      address: outletAddress.trim() || mainOutlet.address,
+      delivery_fee: Math.round((parseFloat(outletFee) || 0) * 100),
+      minimum_order: Math.round((parseFloat(outletMinOrder) || 0) * 100),
+      opening_time: outletOpenTime.trim() || mainOutlet.opening_time,
+      closing_time: outletCloseTime.trim() || mainOutlet.closing_time,
+    });
+    setOutletSaved(true);
+    setTimeout(() => setOutletSaved(false), 2000);
+  };
+
+  const handleSaveStorefront = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateSiteSettings({
+      brandName: brandName.trim() || 'MILLET CAFE',
+      menuTitle: menuTitle.trim() || 'Food Menu',
+      footerTagline: footerTagline.trim(),
+      operatingHours: operatingHours.trim(),
+    });
+    setStorefrontSaved(true);
+    setTimeout(() => setStorefrontSaved(false), 2000);
+  };
+
+  const handleAddDeliveryLocation = (e: React.FormEvent) => {
+    e.preventDefault();
+    const loc = newLocationInput.trim();
+    if (!loc || siteSettings.deliveryLocations.includes(loc)) return;
+    updateSiteSettings({
+      deliveryLocations: [...siteSettings.deliveryLocations, loc],
+    });
+    setNewLocationInput('');
+  };
+
+  const handleRemoveDeliveryLocation = (loc: string) => {
+    if (siteSettings.deliveryLocations.length <= 1) return;
+    updateSiteSettings({
+      deliveryLocations: siteSettings.deliveryLocations.filter((l) => l !== loc),
+    });
+  };
+
   if (isLoading) {
     return (
       <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-4">
@@ -206,384 +312,634 @@ export default function AdminDashboard() {
     );
   }
 
+  const navItems: { id: AdminTab; label: string; icon: React.ReactNode; count?: number }[] = [
+    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: 'menu', label: 'Menu & Combos', icon: <UtensilsCrossed className="w-4 h-4" />, count: totalMenuCount },
+    { id: 'canteens', label: 'Outlet Settings', icon: <Store className="w-4 h-4" />, count: restaurants.length },
+    { id: 'coupons', label: 'Discount Coupons', icon: <TicketPercent className="w-4 h-4" />, count: coupons.length },
+    { id: 'orders', label: 'Order Tracking', icon: <Truck className="w-4 h-4" />, count: orders.length },
+    { id: 'storefront', label: 'Storefront & Locations', icon: <SlidersHorizontal className="w-4 h-4" /> },
+  ];
+
+  const filteredMenuItems = restaurants
+    .flatMap((r) => r.items || [])
+    .filter((item) => {
+      if (!menuSearch.trim()) return true;
+      const q = menuSearch.toLowerCase();
+      return (
+        item.name.toLowerCase().includes(q) ||
+        (item.category_name || '').toLowerCase().includes(q)
+      );
+    });
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Top Header */}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Top Admin Control Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-noir-200 pb-6">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-black" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-black">
-              Dining & Platform Administration
-            </h1>
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-black text-white">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-black">
+                  Admin Control Center
+                </h1>
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                  LIVE
+                </span>
+              </div>
+              <p className="text-xs text-noir-500 font-mono">
+                Managing {siteSettings.brandName} • Signed in as {user?.full_name || 'Admin'}
+              </p>
+            </div>
           </div>
-          <p className="text-xs text-noir-500 font-mono">
-            Platform Admin: {user?.full_name || 'Admin User'}
-          </p>
         </div>
+
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-noir-300 text-xs font-semibold text-black hover:bg-noir-100 transition-colors self-start sm:self-auto"
+        >
+          <span>View Storefront</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </Link>
       </div>
 
       {/* Sidebar + Main Content Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Sidebar Navigation */}
         <aside className="lg:col-span-3 bg-white rounded-3xl border border-noir-200 p-3 shadow-subtle space-y-1 lg:sticky lg:top-24">
-          <button
-            onClick={() => setActiveTab('overview')}
-            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
-              activeTab === 'overview' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
-            }`}
-          >
-            <span>Campus Overview</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('menu')}
-            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
-              activeTab === 'menu' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
-            }`}
-          >
-            <span>Menu &amp; Combos</span>
-            <span className="font-mono text-[11px] opacity-75">
-              {restaurants.reduce((acc, r) => acc + (r.items?.length || 0), 0)}
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab('canteens')}
-            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
-              activeTab === 'canteens' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
-            }`}
-          >
-            <span>Canteens</span>
-            <span className="font-mono text-[11px] opacity-75">{restaurants.length}</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('coupons')}
-            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
-              activeTab === 'coupons' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
-            }`}
-          >
-            <span>Student Coupons</span>
-            <span className="font-mono text-[11px] opacity-75">{coupons.length}</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('orders')}
-            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
-              activeTab === 'orders' ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
-            }`}
-          >
-            <span>Delivery Log</span>
-            <span className="font-mono text-[11px] opacity-75">{orders.length}</span>
-          </button>
+          <p className="px-3 pt-1 pb-2 text-[10px] font-mono uppercase tracking-widest text-noir-400">
+            Management
+          </p>
+          {navItems.map((nav) => {
+            const isActive = activeTab === nav.id;
+            return (
+              <button
+                key={nav.id}
+                onClick={() => setActiveTab(nav.id)}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-colors ${
+                  isActive ? 'bg-black text-white' : 'text-noir-700 hover:bg-noir-100'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  {nav.icon}
+                  <span>{nav.label}</span>
+                </span>
+                {typeof nav.count === 'number' && (
+                  <span className="font-mono text-[11px] opacity-75">{nav.count}</span>
+                )}
+              </button>
+            );
+          })}
         </aside>
 
         {/* Right Main Content */}
         <div className="lg:col-span-9 space-y-8">
+          {/* KPI Cards (only on Overview) */}
+          {activeTab === 'overview' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
+                <p className="text-xs font-mono uppercase text-noir-500">Gross Volume</p>
+                <p className="text-2xl font-bold font-mono text-black">{formatCurrency(totalRevenue)}</p>
+                <p className="text-[11px] text-emerald-600 font-mono">All campus blocks</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
+                <p className="text-xs font-mono uppercase text-noir-500">Campus Outlets</p>
+                <p className="text-2xl font-bold font-mono text-black">{restaurants.length}</p>
+                <p className="text-[11px] text-noir-500 font-mono">{siteSettings.brandName} Kitchen</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
+                <p className="text-xs font-mono uppercase text-noir-500">In Transit Orders</p>
+                <p className="text-2xl font-bold font-mono text-black">
+                  {orders.filter((o) => o.status === 'out_for_delivery').length}
+                </p>
+                <p className="text-[11px] text-noir-500 font-mono">Active on delivery route</p>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
+                <p className="text-xs font-mono uppercase text-noir-500">Total Deliveries</p>
+                <p className="text-2xl font-bold font-mono text-black">{orders.length}</p>
+                <p className="text-[11px] text-emerald-600 font-mono">Live order tracking</p>
+              </div>
+            </div>
+          )}
 
-      {/* KPI Cards (only on Campus Overview) */}
-      {activeTab === 'overview' && (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
-          <p className="text-xs font-mono uppercase text-noir-500">Gross Volume</p>
-          <p className="text-2xl font-bold font-mono text-black">{formatCurrency(totalRevenue)}</p>
-          <p className="text-[11px] text-emerald-600 font-mono">All campus blocks</p>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
-          <p className="text-xs font-mono uppercase text-noir-500">Campus Outlets</p>
-          <p className="text-2xl font-bold font-mono text-black">{restaurants.length}</p>
-          <p className="text-[11px] text-noir-500 font-mono">MILLET CAFE Kitchens</p>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
-          <p className="text-xs font-mono uppercase text-noir-500">In Transit Orders</p>
-          <p className="text-2xl font-bold font-mono text-black">
-            {orders.filter((o) => o.status === 'out_for_delivery').length}
-          </p>
-          <p className="text-[11px] text-noir-500 font-mono">Active on delivery route</p>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
-          <p className="text-xs font-mono uppercase text-noir-500">Total Deliveries</p>
-          <p className="text-2xl font-bold font-mono text-black">{orders.length}</p>
-          <p className="text-[11px] text-emerald-600 font-mono">100% successful drop-offs</p>
-        </div>
-      </div>
-      )}
-
-      {/* Tab: Overview */}
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white p-6 rounded-3xl border border-noir-200 shadow-subtle space-y-4">
-            <h3 className="font-bold text-sm text-black">Recent Orders</h3>
-            <div className="divide-y divide-noir-100">
-              {orders.slice(0, 5).map((o) => (
-                <div key={o.id} className="py-2.5 flex items-center justify-between text-xs">
-                  <div>
-                    <span className="font-mono font-bold text-black">#{o.order_number}</span>
-                    <p className="text-noir-500">
-                      {o.customer_name} • {o.delivery_address.room_number}, {o.delivery_address.building_name}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-mono font-bold text-black">{formatCurrency(o.total_amount)}</span>
-                    <p className="text-[10px] uppercase font-mono text-noir-400">{o.status}</p>
-                  </div>
+          {/* Tab: Overview */}
+          {activeTab === 'overview' && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white p-6 rounded-3xl border border-noir-200 shadow-subtle space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-sm text-black">Recent Orders</h3>
+                  <button
+                    onClick={() => setActiveTab('orders')}
+                    className="text-xs font-mono text-noir-500 hover:text-black"
+                  >
+                    Manage all →
+                  </button>
                 </div>
-              ))}
+                <div className="divide-y divide-noir-100">
+                  {orders.slice(0, 5).map((o) => (
+                    <div key={o.id} className="py-2.5 flex items-center justify-between text-xs">
+                      <div>
+                        <span className="font-mono font-bold text-black">#{o.order_number}</span>
+                        <p className="text-noir-500">
+                          {o.customer_name} • {o.delivery_address.building_name}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-mono font-bold text-black">{formatCurrency(o.total_amount)}</span>
+                        <p className="text-[10px] uppercase font-mono text-noir-400">{o.status}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-3xl border border-noir-200 shadow-subtle space-y-4">
+                <h3 className="font-bold text-sm text-black">Quick Controls</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <button
+                    onClick={() => {
+                      setActiveTab('menu');
+                      openAddMenuModal();
+                    }}
+                    className="p-4 rounded-2xl border border-noir-200 hover:border-black text-left space-y-1 transition-colors"
+                  >
+                    <p className="font-bold text-black">+ Add Menu / Combo</p>
+                    <p className="text-[11px] text-noir-500">Create dish or discounted combo</p>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setActiveTab('coupons');
+                      openAddCouponModal();
+                    }}
+                    className="p-4 rounded-2xl border border-noir-200 hover:border-black text-left space-y-1 transition-colors"
+                  >
+                    <p className="font-bold text-black">+ Issue Coupon</p>
+                    <p className="text-[11px] text-noir-500">Create flat or % discount code</p>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('storefront')}
+                    className="p-4 rounded-2xl border border-noir-200 hover:border-black text-left space-y-1 transition-colors"
+                  >
+                    <p className="font-bold text-black">Edit Storefront</p>
+                    <p className="text-[11px] text-noir-500">Brand, headings &amp; locations</p>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('orders')}
+                    className="p-4 rounded-2xl border border-noir-200 hover:border-black text-left space-y-1 transition-colors"
+                  >
+                    <p className="font-bold text-black">Update Tracking</p>
+                    <p className="text-[11px] text-noir-500">Edit live status for any order</p>
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="bg-white p-6 rounded-3xl border border-noir-200 shadow-subtle space-y-4">
-            <h3 className="font-bold text-sm text-black">Quality & Policy Compliance</h3>
-            <div className="space-y-3 text-xs">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-noir-50 border border-noir-200">
-                <span>Campus Delivery Hours</span>
-                <span className="font-mono text-emerald-700 font-bold">ACTIVE (7:00 AM – 11:00 PM)</span>
+          {/* Tab: Menu & Combos */}
+          {activeTab === 'menu' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-lg text-black">Menu Items &amp; Discounted Combos</h2>
+                  <p className="text-xs text-noir-500 font-mono">
+                    Changes reflect immediately on the customer menu
+                  </p>
+                </div>
+                <button
+                  onClick={openAddMenuModal}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Menu / Combo</span>
+                </button>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-noir-50 border border-noir-200">
-                <span>Campus Security Protocol</span>
-                <span className="font-mono text-emerald-700 font-bold">VERIFIED (Designated Drop Zones)</span>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-noir-50 border border-noir-200">
-                <span>Organic Food Quality Audit</span>
-                <span className="font-mono text-emerald-700 font-bold">PASS (A+ RATING)</span>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-noir-50 border border-noir-200">
-                <span>Customer UPI Security</span>
-                <span className="font-mono text-emerald-700 font-bold">256-BIT ENCRYPTED</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* Tab: Menu & Combos */}
-      {activeTab === 'menu' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-bold text-base text-black">Menu Items &amp; Discounted Combos</h3>
-            <button
-              onClick={openAddMenuModal}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Menu / Combo</span>
-            </button>
-          </div>
+              <input
+                type="text"
+                value={menuSearch}
+                onChange={(e) => setMenuSearch(e.target.value)}
+                placeholder="Filter menu items by name or category..."
+                className="w-full px-4 py-2.5 rounded-2xl border border-noir-200 text-xs bg-white focus:outline-none focus:border-black"
+              />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {restaurants.flatMap((r) => r.items || []).map((item) => (
-              <div
-                key={item.id}
-                className="bg-white rounded-2xl border border-noir-200 p-4 shadow-subtle flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-noir-100 border border-noir-200 text-noir-700">
-                      {item.category_name || 'Menu'}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => updateMenuItem(item.id, { is_available: !item.is_available })}
-                        className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${
-                          item.is_available !== false
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-noir-100 text-noir-500 border-noir-300'
-                        }`}
-                      >
-                        {item.is_available !== false ? 'Available' : 'Hidden'}
-                      </button>
-                      <button
-                        onClick={() => openEditMenuModal(item)}
-                        title="Edit item"
-                        className="p-1 text-noir-400 hover:text-black transition-colors"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => deleteMenuItem(item.id)}
-                        title="Delete item"
-                        className="p-1 text-noir-400 hover:text-red-600 transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredMenuItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="bg-white rounded-2xl border border-noir-200 p-4 shadow-subtle flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-noir-100 border border-noir-200 text-noir-700">
+                          {item.category_name || 'Menu'}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => updateMenuItem(item.id, { is_available: !item.is_available })}
+                            className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${
+                              item.is_available !== false
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-noir-100 text-noir-500 border-noir-300'
+                            }`}
+                          >
+                            {item.is_available !== false ? 'Available' : 'Hidden'}
+                          </button>
+                          <button
+                            onClick={() => openEditMenuModal(item)}
+                            title="Edit item"
+                            className="p-1 text-noir-400 hover:text-black transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => deleteMenuItem(item.id)}
+                            title="Delete item"
+                            className="p-1 text-noir-400 hover:text-red-600 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <h4 className="font-bold text-sm text-black">{item.name}</h4>
+                      <p className="text-xs text-noir-500 line-clamp-2">{item.description}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-noir-100 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-sm text-black">{formatCurrency(item.price)}</span>
+                        {item.compare_at_price && item.compare_at_price > item.price && (
+                          <span className="font-mono text-xs text-noir-400 line-through">
+                            {formatCurrency(item.compare_at_price)}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[10px] font-mono text-noir-400">
+                        {item.is_veg ? 'VEG' : 'NON-VEG'}
+                      </span>
                     </div>
                   </div>
-                  <h4 className="font-bold text-sm text-black">{item.name}</h4>
-                  <p className="text-xs text-noir-500 line-clamp-2">{item.description}</p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Tab: Outlet Settings */}
+          {activeTab === 'canteens' && mainOutlet && (
+            <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-6">
+              <div className="flex items-center justify-between border-b border-noir-100 pb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-black">Outlet Configuration</h2>
+                  <p className="text-xs text-noir-500 font-mono">
+                    Edit your single {siteSettings.brandName} kitchen outlet details
+                  </p>
+                </div>
+                <button
+                  onClick={() => updateOutlet(mainOutlet.id, { is_active: !mainOutlet.is_active })}
+                  className={`px-3 py-1 rounded-full font-mono text-[10px] uppercase font-bold border ${
+                    mainOutlet.is_active
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                      : 'bg-noir-100 text-noir-500 border-noir-300'
+                  }`}
+                >
+                  {mainOutlet.is_active ? 'Active Outlet' : 'Paused'}
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveOutlet} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Outlet Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={outletName}
+                      onChange={(e) => setOutletName(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Kitchen Address</label>
+                    <input
+                      type="text"
+                      required
+                      value={outletAddress}
+                      onChange={(e) => setOutletAddress(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                    />
+                  </div>
                 </div>
 
-                <div className="pt-2 border-t border-noir-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-sm text-black">{formatCurrency(item.price)}</span>
-                    {item.compare_at_price && item.compare_at_price > item.price && (
-                      <span className="font-mono text-xs text-noir-400 line-through">
-                        {formatCurrency(item.compare_at_price)}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Delivery Fee (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={outletFee}
+                      onChange={(e) => setOutletFee(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Min Order (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={outletMinOrder}
+                      onChange={(e) => setOutletMinOrder(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Opening Time</label>
+                    <input
+                      type="text"
+                      value={outletOpenTime}
+                      onChange={(e) => setOutletOpenTime(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Closing Time</label>
+                    <input
+                      type="text"
+                      value={outletCloseTime}
+                      onChange={(e) => setOutletCloseTime(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 pt-2">
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800 transition-colors"
+                  >
+                    Save Outlet Settings
+                  </button>
+                  {outletSaved && (
+                    <span className="text-xs font-mono text-emerald-600 flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" /> Saved
+                    </span>
+                  )}
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* Tab: Coupons */}
+          {activeTab === 'coupons' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-bold text-black">Discount Coupons</h2>
+                  <p className="text-xs text-noir-500 font-mono">
+                    Active coupons can be applied by customers in their Food Bag
+                  </p>
+                </div>
+                <button
+                  onClick={openAddCouponModal}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Issue Coupon</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {coupons.map((c) => (
+                  <div
+                    key={c.id}
+                    className="bg-white rounded-2xl border border-noir-200 p-5 shadow-subtle space-y-3 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-base text-black">{c.code}</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => toggleCoupon(c.id)}
+                            className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${
+                              c.is_active
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                : 'border-noir-300 bg-noir-100 text-noir-500'
+                            }`}
+                          >
+                            {c.is_active ? 'Active' : 'Disabled'}
+                          </button>
+                          <button
+                            onClick={() => openEditCouponModal(c)}
+                            title="Edit coupon"
+                            className="p-1 text-noir-400 hover:text-black transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => deleteCoupon(c.id)}
+                            title="Delete coupon"
+                            className="p-1 text-noir-400 hover:text-red-600 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-xs text-noir-600 mt-1">{c.description}</p>
+                    </div>
+
+                    <div className="pt-2 border-t border-noir-100 flex items-center justify-between text-xs font-mono text-noir-500">
+                      <span>
+                        {c.discount_type === 'percentage'
+                          ? `${c.discount_value}% Off`
+                          : `Flat ${formatCurrency(c.discount_value)}`}
+                      </span>
+                      <span>Min {formatCurrency(c.min_order_amount)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Tab: Orders */}
+          {activeTab === 'orders' && (
+            <div className="bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-noir-50 border-b border-noir-200 font-mono text-noir-500 uppercase text-[11px]">
+                    <tr>
+                      <th className="p-4">Order Ref</th>
+                      <th className="p-4">Customer</th>
+                      <th className="p-4">Location</th>
+                      <th className="p-4">Amount</th>
+                      <th className="p-4">Tracking Stage</th>
+                      <th className="p-4">Time</th>
+                      <th className="p-4">Order Page</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-noir-100">
+                    {orders.map((o) => (
+                      <tr key={o.id} className="hover:bg-noir-50/50">
+                        <td className="p-4 font-mono font-bold text-black">{o.order_number}</td>
+                        <td className="p-4">{o.customer_name}</td>
+                        <td className="p-4 font-semibold text-black">
+                          {o.delivery_address.building_name}
+                        </td>
+                        <td className="p-4 font-mono font-bold">{formatCurrency(o.total_amount)}</td>
+                        <td className="p-4">
+                          <select
+                            value={o.status}
+                            onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)}
+                            className="p-1.5 rounded-lg border border-noir-300 text-[11px] font-mono bg-white"
+                          >
+                            {ORDER_STAGES.map((s) => (
+                              <option key={s.key} value={s.key}>
+                                {s.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="p-4 text-noir-400 font-mono">{formatDate(o.created_at)}</td>
+                        <td className="p-4">
+                          <Link
+                            href={`/orders/${o.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black text-white text-[11px] font-semibold hover:bg-noir-800 transition-colors"
+                          >
+                            <span>Track</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Tab: Storefront & Locations */}
+          {activeTab === 'storefront' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-5">
+                <div>
+                  <h2 className="text-lg font-bold text-black">Storefront Branding &amp; Copy</h2>
+                  <p className="text-xs text-noir-500 font-mono">
+                    Edit what customers see in the Navbar, Homepage, and Footer
+                  </p>
+                </div>
+
+                <form onSubmit={handleSaveStorefront} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-mono uppercase text-noir-500">Brand Name</label>
+                      <input
+                        type="text"
+                        required
+                        value={brandName}
+                        onChange={(e) => setBrandName(e.target.value)}
+                        className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-mono uppercase text-noir-500">Homepage Menu Heading</label>
+                      <input
+                        type="text"
+                        required
+                        value={menuTitle}
+                        onChange={(e) => setMenuTitle(e.target.value)}
+                        className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Operating Hours Notice</label>
+                    <input
+                      type="text"
+                      value={operatingHours}
+                      onChange={(e) => setOperatingHours(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Footer Description</label>
+                    <textarea
+                      rows={2}
+                      value={footerTagline}
+                      onChange={(e) => setFooterTagline(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-1">
+                    <button
+                      type="submit"
+                      className="px-6 py-2.5 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800 transition-colors"
+                    >
+                      Save Storefront Changes
+                    </button>
+                    {storefrontSaved && (
+                      <span className="text-xs font-mono text-emerald-600 flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" /> Saved
                       </span>
                     )}
                   </div>
-                  <span className="text-[10px] font-mono text-noir-400">
-                    {item.is_veg ? 'VEG' : 'NON-VEG'}
-                  </span>
-                </div>
+                </form>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
 
-      {/* Tab: Canteens */}
-      {activeTab === 'canteens' && (
-        <div className="bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle divide-y divide-noir-100">
-          {restaurants.map((r) => (
-            <div key={r.id} className="p-4 sm:p-5 flex items-center justify-between gap-4 text-xs">
-              <div className="flex items-center gap-4">
-                <img src={r.cover_image} alt={r.name} className="w-14 h-14 rounded-xl object-cover" />
+              <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-4">
                 <div>
-                  <h4 className="font-bold text-sm text-black">{r.name}</h4>
-                  <p className="text-noir-500">{r.address}</p>
-                  <p className="text-noir-400 font-mono">
-                    Rating {r.rating}★ • Delivery Fee {formatCurrency(r.delivery_fee)}
+                  <h3 className="text-base font-bold text-black">Campus Delivery Locations</h3>
+                  <p className="text-xs text-noir-500 font-mono">
+                    Locations available to customers in Navbar, Checkout, and Footer
                   </p>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-300 font-mono text-[10px] uppercase font-bold">
-                  Active Canteen
-                </span>
+                <form onSubmit={handleAddDeliveryLocation} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newLocationInput}
+                    onChange={(e) => setNewLocationInput(e.target.value)}
+                    placeholder="Add new campus delivery location..."
+                    className="flex-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-black text-white text-xs font-semibold hover:bg-noir-800 transition-colors"
+                  >
+                    Add
+                  </button>
+                </form>
+
+                <div className="flex flex-wrap gap-2">
+                  {siteSettings.deliveryLocations.map((loc) => (
+                    <span
+                      key={loc}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-noir-100 border border-noir-200 text-xs font-mono text-black"
+                    >
+                      <span>{loc}</span>
+                      {siteSettings.deliveryLocations.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDeliveryLocation(loc)}
+                          title="Remove location"
+                          className="text-noir-400 hover:text-red-600"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* Tab: Coupons */}
-      {activeTab === 'coupons' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-black">Student Coupons</h2>
-            <button
-              onClick={openAddCouponModal}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Issue Coupon</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {coupons.map((c) => (
-              <div
-                key={c.id}
-                className="bg-white rounded-2xl border border-noir-200 p-5 shadow-subtle space-y-3 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-bold text-base text-black">{c.code}</span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => toggleCoupon(c.id)}
-                        className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${
-                          c.is_active
-                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                            : 'border-noir-300 bg-noir-100 text-noir-500'
-                        }`}
-                      >
-                        {c.is_active ? 'Active' : 'Disabled'}
-                      </button>
-                      <button
-                        onClick={() => openEditCouponModal(c)}
-                        title="Edit coupon"
-                        className="p-1 text-noir-400 hover:text-black transition-colors"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => deleteCoupon(c.id)}
-                        title="Delete coupon"
-                        className="p-1 text-noir-400 hover:text-red-600 transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                  <p className="text-xs text-noir-600 mt-1">{c.description}</p>
-                </div>
-
-                <div className="pt-2 border-t border-noir-100 flex items-center justify-between text-xs font-mono text-noir-500">
-                  <span>
-                    {c.discount_type === 'percentage'
-                      ? `${c.discount_value}% Off`
-                      : `Flat ${formatCurrency(c.discount_value)}`}
-                  </span>
-                  <span>Min {formatCurrency(c.min_order_amount)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Tab: Orders */}
-      {activeTab === 'orders' && (
-        <div className="bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-noir-50 border-b border-noir-200 font-mono text-noir-500 uppercase text-[11px]">
-                <tr>
-                  <th className="p-4">Order Ref</th>
-                  <th className="p-4">Student</th>
-                  <th className="p-4">Location & Desk</th>
-                  <th className="p-4">Outlet</th>
-                  <th className="p-4">Amount</th>
-                  <th className="p-4">Tracking Stage</th>
-                  <th className="p-4">Time</th>
-                  <th className="p-4">Order Page</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-noir-100">
-                {orders.map((o) => (
-                  <tr key={o.id} className="hover:bg-noir-50/50">
-                    <td className="p-4 font-mono font-bold text-black">{o.order_number}</td>
-                    <td className="p-4">
-                      {o.customer_name} ({o.student_roll_no || 'Student'})
-                    </td>
-                    <td className="p-4 font-semibold text-black">
-                      {o.delivery_address.building_name}
-                    </td>
-                    <td className="p-4">{o.restaurant_name}</td>
-                    <td className="p-4 font-mono font-bold">{formatCurrency(o.total_amount)}</td>
-                    <td className="p-4">
-                      <select
-                        value={o.status}
-                        onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)}
-                        className="p-1.5 rounded-lg border border-noir-300 text-[11px] font-mono bg-white"
-                      >
-                        {ORDER_STAGES.map((s) => (
-                          <option key={s.key} value={s.key}>
-                            {s.label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="p-4 text-noir-400 font-mono">{formatDate(o.created_at)}</td>
-                    <td className="p-4">
-                      <Link
-                        href={`/orders/${o.id}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black text-white text-[11px] font-semibold hover:bg-noir-800 transition-colors"
-                      >
-                        <span>Track</span>
-                        <ArrowUpRight className="w-3 h-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+          )}
         </div>
       </div>
 
-      {/* Add Menu / Combo Modal */}
+      {/* Add / Edit Menu / Combo Modal */}
       {isAddMenuOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-noir-200 shadow-2xl space-y-4">

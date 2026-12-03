@@ -6,8 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useCart } from '@/lib/store/cart-store';
+import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { MOCK_RESTAURANTS, DELIVERY_LOCATIONS } from '@/lib/data/mock-data';
+import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
 import {
   Building2,
   Package,
@@ -25,10 +26,12 @@ export default function ProfilePage() {
   const { user, addresses, addAddress, deleteAddress, setDefaultAddress, logout } = useAuth();
   const { orders } = useOrders();
   const { addItem, clearCart } = useCart();
+  const { siteSettings } = useMenu();
+  const deliveryLocations = siteSettings.deliveryLocations;
 
   const [activeTab, setActiveTab] = useState<'orders' | 'addresses' | 'favorites'>('orders');
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
-  const [newBuilding, setNewBuilding] = useState(DELIVERY_LOCATIONS[0]);
+  const [newBuilding, setNewBuilding] = useState(deliveryLocations[0] || '');
 
   if (!user) {
     return (
@@ -309,7 +312,7 @@ export default function ProfilePage() {
                   onChange={(e) => setNewBuilding(e.target.value)}
                   className="w-full mt-1 p-3 rounded-xl border border-noir-300 text-xs bg-white"
                 >
-                  {DELIVERY_LOCATIONS.map((b) => (
+                  {deliveryLocations.map((b) => (
                     <option key={b} value={b}>
                       {b}
                     </option>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { useTheme } from '@/lib/store/theme-context';
+import { useMenu } from '@/lib/store/menu-store';
 import { DELIVERY_LOCATIONS } from '@/lib/data/mock-data';
 import {
   ShoppingBag,
@@ -23,8 +24,9 @@ export default function Navbar() {
   const { itemCount } = useCart();
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { siteSettings } = useMenu();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-  const [currentLocation, setCurrentLocation] = useState(DELIVERY_LOCATIONS[0]);
+  const [currentLocation, setCurrentLocation] = useState(siteSettings.deliveryLocations[0] || DELIVERY_LOCATIONS[0]);
   const [locationSelectorOpen, setLocationSelectorOpen] = useState(false);
 
   return (
@@ -35,7 +37,7 @@ export default function Navbar() {
           <div className="flex items-center gap-4 sm:gap-6">
             <Link href="/" className="flex items-center gap-2 group flex-shrink-0">
               <span className="font-mono text-xl sm:text-2xl font-black tracking-widest text-black dark:text-white transition-colors">
-                MILLET CAFE
+                {siteSettings.brandName}
               </span>
             </Link>
 
@@ -58,7 +60,7 @@ export default function Navbar() {
                     Select Delivery Location
                   </p>
                   <div className="max-h-60 overflow-y-auto space-y-1">
-                    {DELIVERY_LOCATIONS.map((loc) => (
+                    {siteSettings.deliveryLocations.map((loc) => (
                       <button
                         key={loc}
                         onClick={() => {
