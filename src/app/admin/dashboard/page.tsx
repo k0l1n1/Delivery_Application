@@ -241,7 +241,8 @@ export default function AdminDashboard() {
         {/* Right Main Content */}
         <div className="lg:col-span-9 space-y-8">
 
-      {/* KPI Cards */}
+      {/* KPI Cards (only on Campus Overview) */}
+      {activeTab === 'overview' && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
           <p className="text-xs font-mono uppercase text-noir-500">Gross Volume</p>
@@ -266,6 +267,7 @@ export default function AdminDashboard() {
           <p className="text-[11px] text-emerald-600 font-mono">100% successful drop-offs</p>
         </div>
       </div>
+      )}
 
       {/* Tab: Overview */}
       {activeTab === 'overview' && (
