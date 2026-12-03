@@ -465,7 +465,7 @@ export default function CheckoutPage() {
                         }
                       }
                     }}
-                    placeholder="e.g. 9876543210 or +91 98765 43210"
+                    placeholder="Enter phone number"
                     className={`w-full mt-1 p-2.5 rounded-xl border text-xs font-mono ${
                       fieldErrors.phone ? '!border-red-500' : 'border-noir-300'
                     }`}
