@@ -11,6 +11,8 @@ interface MenuContextType {
   updateMenuItem: (id: string, updates: Partial<FoodItem>) => void;
   deleteMenuItem: (id: string) => void;
   addCoupon: (coupon: Omit<Coupon, 'id'>) => void;
+  updateCoupon: (id: string, updates: Partial<Coupon>) => void;
+  deleteCoupon: (id: string) => void;
   toggleCoupon: (id: string) => void;
 }
 
@@ -104,6 +106,16 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     persistCoupons([created, ...coupons]);
   };
 
+  const updateCoupon = (id: string, updates: Partial<Coupon>) => {
+    const updated = coupons.map((c) => (c.id === id ? { ...c, ...updates } : c));
+    persistCoupons(updated);
+  };
+
+  const deleteCoupon = (id: string) => {
+    const updated = coupons.filter((c) => c.id !== id);
+    persistCoupons(updated);
+  };
+
   const toggleCoupon = (id: string) => {
     const updated = coupons.map((c) =>
       c.id === id ? { ...c, is_active: !c.is_active } : c
@@ -120,6 +132,8 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         updateMenuItem,
         deleteMenuItem,
         addCoupon,
+        updateCoupon,
+        deleteCoupon,
         toggleCoupon,
       }}
     >

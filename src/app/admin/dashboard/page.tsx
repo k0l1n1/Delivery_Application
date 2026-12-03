@@ -30,7 +30,7 @@ const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
 export default function AdminDashboard() {
   const { user, isLoading } = useAuth();
   const { orders, updateOrderStatus } = useOrders();
-  const { restaurants, coupons, addMenuItem, updateMenuItem, deleteMenuItem, addCoupon, toggleCoupon } = useMenu();
+  const { restaurants, coupons, addMenuItem, updateMenuItem, deleteMenuItem, addCoupon, updateCoupon, deleteCoupon, toggleCoupon } = useMenu();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'menu' | 'canteens' | 'coupons' | 'orders'>('overview');
 
@@ -46,10 +46,12 @@ export default function AdminDashboard() {
   const [itemImageUrl, setItemImageUrl] = useState('');
 
   const [isAddCouponOpen, setIsAddCouponOpen] = useState(false);
+  const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
   const [newCode, setNewCode] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newDiscount, setNewDiscount] = useState('');
   const [discountType, setDiscountType] = useState<'percentage' | 'flat'>('flat');
+  const [newMinOrder, setNewMinOrder] = useState('100');
 
   const totalRevenue = orders.reduce((acc, o) => acc + o.total_amount, 0);
 
@@ -117,24 +119,59 @@ export default function AdminDashboard() {
     setItemImageUrl('');
   };
 
+  const openAddCouponModal = () => {
+    setEditingCouponId(null);
+    setNewCode('');
+    setNewDesc('');
+    setNewDiscount('');
+    setDiscountType('flat');
+    setNewMinOrder('100');
+    setIsAddCouponOpen(true);
+  };
+
+  const openEditCouponModal = (c: (typeof coupons)[number]) => {
+    setEditingCouponId(c.id);
+    setNewCode(c.code);
+    setNewDesc(c.description || '');
+    setDiscountType(c.discount_type);
+    setNewDiscount(
+      c.discount_type === 'percentage'
+        ? String(c.discount_value)
+        : String(Math.round(c.discount_value / 100))
+    );
+    setNewMinOrder(String(Math.round((c.min_order_amount || 0) / 100)));
+    setIsAddCouponOpen(true);
+  };
+
   const handleCreateCoupon = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCode || !newDiscount) return;
 
     const val = parseFloat(newDiscount);
-    addCoupon({
+    const minPaise = Math.round((parseFloat(newMinOrder) || 0) * 100);
+    const payload = {
       code: newCode.toUpperCase().trim(),
-      description: newDesc || 'Special campus student discount',
+      description: newDesc.trim() || 'Special campus student discount',
       discount_type: discountType,
       discount_value: discountType === 'percentage' ? val : Math.round(val * 100),
-      min_order_amount: 10000,
-      is_active: true,
-    });
+      min_order_amount: minPaise,
+    };
+
+    if (editingCouponId) {
+      updateCoupon(editingCouponId, payload);
+    } else {
+      addCoupon({
+        ...payload,
+        is_active: true,
+      });
+    }
 
     setIsAddCouponOpen(false);
+    setEditingCouponId(null);
     setNewCode('');
     setNewDesc('');
     setNewDiscount('');
+    setNewMinOrder('100');
   };
 
   if (isLoading) {
@@ -423,7 +460,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-black">Student Coupons</h2>
             <button
-              onClick={() => setIsAddCouponOpen(true)}
+              onClick={openAddCouponModal}
               className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -438,18 +475,34 @@ export default function AdminDashboard() {
                 className="bg-white rounded-2xl border border-noir-200 p-5 shadow-subtle space-y-3 flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-mono font-bold text-base text-black">{c.code}</span>
-                    <button
-                      onClick={() => toggleCoupon(c.id)}
-                      className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${
-                        c.is_active
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                          : 'border-noir-300 bg-noir-100 text-noir-500'
-                      }`}
-                    >
-                      {c.is_active ? 'Active' : 'Disabled'}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => toggleCoupon(c.id)}
+                        className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${
+                          c.is_active
+                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                            : 'border-noir-300 bg-noir-100 text-noir-500'
+                        }`}
+                      >
+                        {c.is_active ? 'Active' : 'Disabled'}
+                      </button>
+                      <button
+                        onClick={() => openEditCouponModal(c)}
+                        title="Edit coupon"
+                        className="p-1 text-noir-400 hover:text-black transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => deleteCoupon(c.id)}
+                        title="Delete coupon"
+                        className="p-1 text-noir-400 hover:text-red-600 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <p className="text-xs text-noir-600 mt-1">{c.description}</p>
                 </div>
@@ -648,11 +701,13 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Add Coupon Modal */}
+      {/* Add / Edit Coupon Modal */}
       {isAddCouponOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-noir-200 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-black">Issue Student Coupon</h3>
+            <h3 className="font-bold text-base text-black">
+              {editingCouponId ? 'Edit Student Coupon' : 'Issue Student Coupon'}
+            </h3>
 
             <form onSubmit={handleCreateCoupon} className="space-y-3">
               <div>
@@ -667,15 +722,43 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-mono uppercase text-noir-500">Discount Type</label>
+                  <select
+                    value={discountType}
+                    onChange={(e) => setDiscountType(e.target.value as 'flat' | 'percentage')}
+                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                  >
+                    <option value="flat">Flat (₹)</option>
+                    <option value="percentage">Percentage (%)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-mono uppercase text-noir-500">
+                    {discountType === 'percentage' ? 'Discount (%)' : 'Discount (₹)'}
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    value={newDiscount}
+                    onChange={(e) => setNewDiscount(e.target.value)}
+                    placeholder={discountType === 'percentage' ? '15' : '30'}
+                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="text-xs font-mono uppercase text-noir-500">Discount Amount in Rupees (₹)</label>
+                <label className="text-xs font-mono uppercase text-noir-500">Min Order Amount (₹)</label>
                 <input
                   type="number"
-                  required
-                  value={newDiscount}
-                  onChange={(e) => setNewDiscount(e.target.value)}
-                  placeholder="30"
-                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                  min="0"
+                  value={newMinOrder}
+                  onChange={(e) => setNewMinOrder(e.target.value)}
+                  placeholder="100"
+                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
                 />
               </div>
 
@@ -702,7 +785,7 @@ export default function AdminDashboard() {
                   type="submit"
                   className="flex-1 py-2.5 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800"
                 >
-                  Publish Coupon
+                  {editingCouponId ? 'Update Coupon' : 'Publish Coupon'}
                 </button>
               </div>
             </form>
