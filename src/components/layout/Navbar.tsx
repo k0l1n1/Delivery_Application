@@ -168,7 +168,7 @@ export default function Navbar() {
                         className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
                       >
                         <User className="w-4 h-4 text-noir-500" />
-                        Profile & Addresses
+                        Profile & Locations
                       </Link>
                       <Link
                         href="/profile#orders"
@@ -178,30 +178,36 @@ export default function Navbar() {
                         <Package className="w-4 h-4 text-noir-500" />
                         Order History
                       </Link>
-                      <Link
-                        href="/restaurant/dashboard"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
-                      >
-                        <Clock className="w-4 h-4 text-noir-500" />
-                        Kitchen Dashboard
-                      </Link>
-                      <Link
-                        href="/delivery/dashboard"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
-                      >
-                        <Building2 className="w-4 h-4 text-noir-500" />
-                        Courier Dashboard
-                      </Link>
-                      <Link
-                        href="/admin/dashboard"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
-                      >
-                        <Settings className="w-4 h-4 text-noir-500" />
-                        Admin Dashboard
-                      </Link>
+                      {(user.role === 'restaurant_owner' || user.role === 'admin') && (
+                        <Link
+                          href="/restaurant/dashboard"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
+                        >
+                          <Clock className="w-4 h-4 text-noir-500" />
+                          Kitchen Dashboard
+                        </Link>
+                      )}
+                      {(user.role === 'delivery_partner' || user.role === 'admin') && (
+                        <Link
+                          href="/delivery/dashboard"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
+                        >
+                          <Building2 className="w-4 h-4 text-noir-500" />
+                          Courier Dashboard
+                        </Link>
+                      )}
+                      {user.role === 'admin' && (
+                        <Link
+                          href="/admin/dashboard"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
+                        >
+                          <Settings className="w-4 h-4 text-noir-500" />
+                          Admin Dashboard
+                        </Link>
+                      )}
                     </div>
 
                     <div className="pt-1 border-t border-noir-100 dark:border-noir-800">
