@@ -15,6 +15,7 @@ import {
   ArrowRight,
   Trash2,
   ArrowUpRight,
+  Pencil,
 } from 'lucide-react';
 
 const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
@@ -33,8 +34,9 @@ export default function AdminDashboard() {
 
   const [activeTab, setActiveTab] = useState<'overview' | 'menu' | 'canteens' | 'coupons' | 'orders'>('overview');
 
-  // Add Menu / Combo modal state
+  // Add / Edit Menu / Combo modal state
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [itemName, setItemName] = useState('');
   const [itemDesc, setItemDesc] = useState('');
   const [itemCategory, setItemCategory] = useState<'Combo' | 'Non Veg' | 'Veg' | 'Drinks' | 'Snacks'>('Combo');
@@ -51,29 +53,63 @@ export default function AdminDashboard() {
 
   const totalRevenue = orders.reduce((acc, o) => acc + o.total_amount, 0);
 
+  const openAddMenuModal = () => {
+    setEditingItemId(null);
+    setItemName('');
+    setItemDesc('');
+    setItemCategory('Combo');
+    setItemIsVeg(true);
+    setItemPrice('');
+    setItemComparePrice('');
+    setItemImageUrl('');
+    setIsAddMenuOpen(true);
+  };
+
+  const openEditMenuModal = (item: (typeof restaurants)[number]['items'] extends (infer T)[] | undefined ? T : never) => {
+    setEditingItemId(item.id);
+    setItemName(item.name);
+    setItemDesc(item.description || '');
+    const validCategories = ['Combo', 'Non Veg', 'Veg', 'Drinks', 'Snacks'] as const;
+    const matchedCat = validCategories.find((c) => c.toLowerCase() === item.category_name?.toLowerCase()) || 'Veg';
+    setItemCategory(matchedCat);
+    setItemIsVeg(item.is_veg);
+    setItemPrice(String(Math.round(item.price / 100)));
+    setItemComparePrice(item.compare_at_price ? String(Math.round(item.compare_at_price / 100)) : '');
+    setItemImageUrl(item.image_url || '');
+    setIsAddMenuOpen(true);
+  };
+
   const handleCreateMenuItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemName.trim() || !itemPrice) return;
 
     const pricePaise = Math.round(parseFloat(itemPrice) * 100);
     const comparePaise = itemComparePrice ? Math.round(parseFloat(itemComparePrice) * 100) : undefined;
-
-    addMenuItem({
-      restaurant_id: restaurants[0]?.id || 'millet-main',
+    const payload = {
       name: itemName.trim(),
       description: itemDesc.trim() || 'Freshly prepared wholesome millet dish.',
       category_name: itemCategory,
       price: pricePaise,
       compare_at_price: comparePaise && comparePaise > pricePaise ? comparePaise : undefined,
       is_veg: itemCategory === 'Non Veg' ? false : itemIsVeg,
-      is_available: true,
       is_popular: itemCategory === 'Combo',
       image_url:
         itemImageUrl.trim() ||
         'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80',
-    });
+    };
+
+    if (editingItemId) {
+      updateMenuItem(editingItemId, payload);
+    } else {
+      addMenuItem({
+        restaurant_id: restaurants[0]?.id || 'millet-main',
+        is_available: true,
+        ...payload,
+      });
+    }
 
     setIsAddMenuOpen(false);
+    setEditingItemId(null);
     setItemName('');
     setItemDesc('');
     setItemPrice('');
@@ -272,7 +308,7 @@ export default function AdminDashboard() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="font-bold text-base text-black">Menu Items &amp; Discounted Combos</h3>
             <button
-              onClick={() => setIsAddMenuOpen(true)}
+              onClick={openAddMenuModal}
               className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -301,6 +337,13 @@ export default function AdminDashboard() {
                         }`}
                       >
                         {item.is_available !== false ? 'Available' : 'Hidden'}
+                      </button>
+                      <button
+                        onClick={() => openEditMenuModal(item)}
+                        title="Edit item"
+                        className="p-1 text-noir-400 hover:text-black transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => deleteMenuItem(item.id)}
@@ -475,7 +518,9 @@ export default function AdminDashboard() {
       {isAddMenuOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-noir-200 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-black">Add Menu Item / Combo</h3>
+            <h3 className="font-bold text-base text-black">
+              {editingItemId ? 'Edit Menu Item / Combo' : 'Add Menu Item / Combo'}
+            </h3>
 
             <form onSubmit={handleCreateMenuItem} className="space-y-3">
               <div>
@@ -579,7 +624,7 @@ export default function AdminDashboard() {
                   type="submit"
                   className="flex-1 py-2.5 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800"
                 >
-                  Save Item
+                  {editingItemId ? 'Update Item' : 'Save Item'}
                 </button>
               </div>
             </form>
