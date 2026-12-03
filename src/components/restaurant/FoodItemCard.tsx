@@ -58,7 +58,13 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
                 <span className={`w-1.5 h-1.5 rounded-full ${item.is_veg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
               </span>
 
-              {item.is_popular && (
+              {item.is_available === false && (
+                <span className="text-[10px] font-mono uppercase tracking-wider bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-full font-semibold">
+                  Sold Out
+                </span>
+              )}
+
+              {item.is_popular && item.is_available !== false && (
                 <span className="text-[10px] font-mono uppercase tracking-wider bg-black text-white dark:bg-white dark:text-black px-2 py-0.5 rounded-full">
                   Signature
                 </span>
@@ -92,23 +98,27 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
             src={item.image_url}
             alt={item.name}
             fill
-            className="object-cover group-hover:scale-105 transition-smooth"
+            className={`object-cover transition-smooth ${
+              item.is_available === false ? 'opacity-50 grayscale' : 'group-hover:scale-105'
+            }`}
             sizes="128px"
           />
 
           <div className="absolute bottom-2 right-2">
             <button
               onClick={handleAddClick}
-              disabled={!item.is_available}
+              disabled={item.is_available === false}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 shadow-md transition-all ${
-                justAdded
+                item.is_available === false
+                  ? 'bg-noir-200 dark:bg-noir-800 text-noir-500 dark:text-noir-400 cursor-not-allowed'
+                  : justAdded
                   ? 'bg-emerald-600 text-white'
-                  : item.is_available
-                  ? 'bg-black text-white dark:bg-white dark:text-black hover:bg-noir-800 dark:hover:bg-noir-200 hover:scale-105'
-                  : 'bg-noir-300 dark:bg-noir-700 text-noir-600 dark:text-noir-400 cursor-not-allowed'
+                  : 'bg-black text-white dark:bg-white dark:text-black hover:bg-noir-800 dark:hover:bg-noir-200 hover:scale-105'
               }`}
             >
-              {justAdded ? (
+              {item.is_available === false ? (
+                <span>Sold Out</span>
+              ) : justAdded ? (
                 <>
                   <Check className="w-3 h-3" />
                   <span>Added</span>

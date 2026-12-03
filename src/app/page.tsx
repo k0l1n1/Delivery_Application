@@ -33,12 +33,10 @@ export default function HomePage() {
   // Flatten all campus food items
   const allFoodItems = useMemo(() => {
     return restaurants.flatMap((r) =>
-      (r.items || [])
-        .filter((item) => item.is_available !== false)
-        .map((item) => ({
-          item,
-          restaurant: { id: r.id, name: r.name, delivery_fee: r.delivery_fee },
-        }))
+      (r.items || []).map((item) => ({
+        item,
+        restaurant: { id: r.id, name: r.name, delivery_fee: r.delivery_fee },
+      }))
     );
   }, [restaurants]);
 

@@ -577,10 +577,10 @@ export default function AdminDashboard() {
                             className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${
                               item.is_available !== false
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-noir-100 text-noir-500 border-noir-300'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
                             }`}
                           >
-                            {item.is_available !== false ? 'Available' : 'Hidden'}
+                            {item.is_available !== false ? 'Available' : 'Sold Out'}
                           </button>
                           <button
                             onClick={() => openEditMenuModal(item)}
