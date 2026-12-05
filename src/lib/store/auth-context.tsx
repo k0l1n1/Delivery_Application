@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { LogOut } from 'lucide-react';
 import { Profile, UserRole, Address } from '@/types/database';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -299,30 +300,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       {/* Sign Out Disclaimer Confirmation Modal */}
       {showSignOutConfirm && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+        <div
+          onClick={() => setShowSignOutConfirm(false)}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[340px] rounded-3xl bg-white dark:bg-[#121215] border border-zinc-200/80 dark:border-zinc-800 p-6 shadow-2xl text-center space-y-5 animate-in zoom-in-95 duration-150"
+          >
+            <div className="mx-auto w-11 h-11 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500">
+              <LogOut className="w-5 h-5" />
+            </div>
+
             <div className="space-y-1.5">
-              <h3 className="text-lg font-bold text-black dark:text-white">
-                Sign Out?
+              <h3 className="text-base font-bold tracking-tight text-zinc-900 dark:text-white">
+                Sign out of MILLET CAFE?
               </h3>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                Are you sure you want to sign out of your MILLET CAFE account? You will need to sign back in to view your orders and saved locations.
+                You&apos;ll need to sign back in to access your order history and saved locations.
               </p>
             </div>
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setShowSignOutConfirm(false)}
-                className="px-4 py-2 rounded-full text-xs font-semibold border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                className="w-full py-2.5 rounded-full text-xs font-semibold border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmLogout}
-                className="px-4 py-2 rounded-full text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors"
+                className="w-full py-2.5 rounded-full text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors shadow-sm"
               >
-                Yes, Sign Out
+                Sign Out
               </button>
             </div>
           </div>
