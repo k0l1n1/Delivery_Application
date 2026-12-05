@@ -10,8 +10,8 @@ interface AuthContextType {
   role: UserRole;
   addresses: Address[];
   isLoading: boolean;
-  login: (credentials: { email?: string; phone?: string }, role?: UserRole, name?: string) => Promise<void>;
-  signup: (credentials: { email?: string; phone?: string; name: string }, role?: UserRole) => Promise<void>;
+  login: (credentials: { email?: string; phone?: string; password?: string }, role?: UserRole, name?: string) => Promise<void>;
+  signup: (credentials: { email?: string; phone?: string; password?: string; name: string }, role?: UserRole) => Promise<void>;
   logout: () => void;
   deleteAccount: () => Promise<void>;
   switchRole: (newRole: UserRole) => void;
@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id]);
 
   const login = async (
-    credentials: { email?: string; phone?: string },
+    credentials: { email?: string; phone?: string; password?: string },
     targetRole: UserRole = 'customer',
     name?: string
   ) => {
@@ -98,7 +98,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/auth/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'login', email: cleanEmail, phone: cleanPhone }),
+        body: JSON.stringify({
+          action: 'login',
+          email: cleanEmail,
+          phone: cleanPhone,
+          password: credentials.password,
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.profile) {
@@ -144,7 +149,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signup = async (
-    credentials: { email?: string; phone?: string; name: string },
+    credentials: { email?: string; phone?: string; password?: string; name: string },
     targetRole: UserRole = 'customer'
   ) => {
     setIsLoading(true);
@@ -159,6 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           action: 'signup',
           email: cleanEmail,
           phone: cleanPhone,
+          password: credentials.password,
           name: credentials.name.trim(),
           role: targetRole,
         }),

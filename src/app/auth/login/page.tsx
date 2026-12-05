@@ -52,7 +52,7 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      await login(result.credentials, 'customer');
+      await login({ ...result.credentials, password }, 'customer');
       router.push(redirectPath);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No account found. Please create an account first.');
