@@ -110,7 +110,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(hydrated));
           }
 
-          if (couponData && couponData.length > 0) {
+          if (Array.isArray(couponData)) {
             setCoupons(couponData as Coupon[]);
             localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(couponData));
           }
@@ -129,6 +129,27 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   const persistCoupons = (updated: Coupon[]) => {
     setCoupons(updated);
     localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(updated));
+  };
+
+  const syncAdminDb = async (
+    table: 'food_items' | 'coupons' | 'restaurants',
+    action: 'insert' | 'update' | 'delete',
+    id?: string,
+    payload?: Record<string, unknown>
+  ) => {
+    if (!isSupabaseConfigured) return null;
+    try {
+      const res = await fetch('/api/admin/menu', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ table, action, id, payload }),
+      });
+      if (!res.ok) return null;
+      const json = await res.json();
+      return json.data ?? null;
+    } catch {
+      return null;
+    }
   };
 
   const addMenuItem = (
@@ -154,26 +175,21 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     );
     persistRestaurants(updated);
 
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured) {
       const { id: _localId, ...dbPayload } = newItem;
-      supabase
-        .from('food_items')
-        .insert(dbPayload)
-        .select()
-        .single()
-        .then(({ data }) => {
-          if (data) {
-            setRestaurants((prev) => {
-              const synced = prev.map((r) =>
-                r.id === targetRestId
-                  ? { ...r, items: (r.items || []).map((it) => (it.id === newItem.id ? (data as FoodItem) : it)) }
-                  : r
-              );
-              localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(synced));
-              return synced;
-            });
-          }
-        });
+      syncAdminDb('food_items', 'insert', undefined, dbPayload).then((data) => {
+        if (data) {
+          setRestaurants((prev) => {
+            const synced = prev.map((r) =>
+              r.id === targetRestId
+                ? { ...r, items: (r.items || []).map((it) => (it.id === newItem.id ? (data as FoodItem) : it)) }
+                : r
+            );
+            localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(synced));
+            return synced;
+          });
+        }
+      });
     }
   };
 
@@ -186,9 +202,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     }));
     persistRestaurants(updated);
 
-    if (isSupabaseConfigured && supabase) {
-      supabase.from('food_items').update(updates).eq('id', id).then(() => {});
-    }
+    syncAdminDb('food_items', 'update', id, updates as Record<string, unknown>);
   };
 
   const deleteMenuItem = (id: string) => {
@@ -198,20 +212,16 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     }));
     persistRestaurants(updated);
 
-    if (isSupabaseConfigured && supabase) {
-      supabase.from('food_items').delete().eq('id', id).then(() => {});
-    }
+    syncAdminDb('food_items', 'delete', id);
   };
 
   const updateOutlet = (id: string, updates: Partial<Restaurant>) => {
     const updated = restaurants.map((r) => (r.id === id ? { ...r, ...updates } : r));
     persistRestaurants(updated);
 
-    if (isSupabaseConfigured && supabase) {
-      const { items: _items, ...dbUpdates } = updates;
-      if (Object.keys(dbUpdates).length > 0) {
-        supabase.from('restaurants').update(dbUpdates).eq('id', id).then(() => {});
-      }
+    const { items: _items, ...dbUpdates } = updates;
+    if (Object.keys(dbUpdates).length > 0) {
+      syncAdminDb('restaurants', 'update', id, dbUpdates as Record<string, unknown>);
     }
   };
 
@@ -251,24 +261,19 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     };
     persistRestaurants([...restaurants, newOutlet]);
 
-    if (isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured) {
       const { id: _localId, items: _items, ...dbPayload } = newOutlet;
-      supabase
-        .from('restaurants')
-        .insert(dbPayload)
-        .select()
-        .single()
-        .then(({ data }) => {
-          if (data) {
-            setRestaurants((prev) => {
-              const synced = prev.map((r) =>
-                r.id === newOutlet.id ? { ...(data as Restaurant), items: [] } : r
-              );
-              localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(synced));
-              return synced;
-            });
-          }
-        });
+      syncAdminDb('restaurants', 'insert', undefined, dbPayload).then((data) => {
+        if (data) {
+          setRestaurants((prev) => {
+            const synced = prev.map((r) =>
+              r.id === newOutlet.id ? { ...(data as Restaurant), items: [] } : r
+            );
+            localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(synced));
+            return synced;
+          });
+        }
+      });
     }
   };
 
@@ -277,9 +282,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     const updated = restaurants.filter((r) => r.id !== id);
     persistRestaurants(updated);
 
-    if (isSupabaseConfigured && supabase) {
-      supabase.from('restaurants').delete().eq('id', id).then(() => {});
-    }
+    syncAdminDb('restaurants', 'delete', id);
   };
 
   const updateSiteSettings = (updates: Partial<SiteSettings>) => {
@@ -295,21 +298,16 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     };
     persistCoupons([created, ...coupons]);
 
-    if (isSupabaseConfigured && supabase) {
-      supabase
-        .from('coupons')
-        .insert(couponData)
-        .select()
-        .single()
-        .then(({ data }) => {
-          if (data) {
-            setCoupons((prev) => {
-              const synced = prev.map((c) => (c.id === created.id ? (data as Coupon) : c));
-              localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(synced));
-              return synced;
-            });
-          }
-        });
+    if (isSupabaseConfigured) {
+      syncAdminDb('coupons', 'insert', undefined, couponData as Record<string, unknown>).then((data) => {
+        if (data) {
+          setCoupons((prev) => {
+            const synced = prev.map((c) => (c.id === created.id ? (data as Coupon) : c));
+            localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(synced));
+            return synced;
+          });
+        }
+      });
     }
   };
 
@@ -317,18 +315,14 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     const updated = coupons.map((c) => (c.id === id ? { ...c, ...updates } : c));
     persistCoupons(updated);
 
-    if (isSupabaseConfigured && supabase) {
-      supabase.from('coupons').update(updates).eq('id', id).then(() => {});
-    }
+    syncAdminDb('coupons', 'update', id, updates as Record<string, unknown>);
   };
 
   const deleteCoupon = (id: string) => {
     const updated = coupons.filter((c) => c.id !== id);
     persistCoupons(updated);
 
-    if (isSupabaseConfigured && supabase) {
-      supabase.from('coupons').delete().eq('id', id).then(() => {});
-    }
+    syncAdminDb('coupons', 'delete', id);
   };
 
   const toggleCoupon = (id: string) => {
@@ -338,8 +332,8 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     );
     persistCoupons(updated);
 
-    if (isSupabaseConfigured && supabase && target) {
-      supabase.from('coupons').update({ is_active: !target.is_active }).eq('id', id).then(() => {});
+    if (target) {
+      syncAdminDb('coupons', 'update', id, { is_active: !target.is_active });
     }
   };
 
