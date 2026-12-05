@@ -26,6 +26,8 @@ import {
   Check,
   ExternalLink,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   TrendingUp,
   IndianRupee,
   ShoppingBag,
@@ -347,54 +349,65 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-[calc(100vh-5rem)] bg-[#F6F8FC] dark:bg-[#09090B] flex transition-colors">
-      {/* Left Black Monochrome Sidebar */}
-      {sidebarOpen && (
-        <aside className="w-56 shrink-0 bg-black dark:bg-[#0A0A0A] text-white flex flex-col p-4 border-r border-noir-800">
-          {/* Vertical Nav */}
-          <nav className="space-y-1">
-            {navItems.map((nav) => {
-              const isActive = activeTab === nav.id;
-              return (
-                <button
-                  key={nav.id}
-                  onClick={() => setActiveTab(nav.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
-                    isActive
-                      ? 'bg-white/15 text-white'
-                      : 'text-white/65 hover:text-white hover:bg-white/5'
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    {nav.icon}
-                    <span>{nav.label}</span>
+      {/* Left Black Monochrome Sidebar (Collapsible Rail) */}
+      <aside
+        className={`${
+          sidebarOpen ? 'w-56 p-4' : 'w-16 p-2.5 items-center'
+        } shrink-0 bg-black dark:bg-[#0A0A0A] text-white flex flex-col border-r border-noir-800 transition-all duration-200`}
+      >
+        {/* Vertical Nav */}
+        <nav className="space-y-1 w-full">
+          {navItems.map((nav) => {
+            const isActive = activeTab === nav.id;
+            return (
+              <button
+                key={nav.id}
+                onClick={() => setActiveTab(nav.id)}
+                title={!sidebarOpen ? nav.label : undefined}
+                className={`w-full flex items-center ${
+                  sidebarOpen ? 'justify-between px-3' : 'justify-center px-0'
+                } py-2.5 rounded-xl text-xs font-medium transition-all ${
+                  isActive
+                    ? 'bg-white/15 text-white'
+                    : 'text-white/65 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  {nav.icon}
+                  {sidebarOpen && <span>{nav.label}</span>}
+                </span>
+                {sidebarOpen && typeof nav.count === 'number' && (
+                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-white/10 text-white/80">
+                    {nav.count}
                   </span>
-                  {typeof nav.count === 'number' && (
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-white/10 text-white/80">
-                      {nav.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-      )}
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Minimal Top Utility Bar */}
         <header className="h-12 px-6 bg-white dark:bg-[#111114] border-b border-noir-200/80 dark:border-noir-800 flex items-center justify-between gap-4">
-          <button
-            onClick={() => setSidebarOpen((prev) => !prev)}
-            className="inline-flex items-center gap-2 text-xs font-medium text-noir-600 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
-          >
-            <Menu className="w-4 h-4" />
-            <span>{sidebarOpen ? 'Hide Menu' : 'Show Menu'}</span>
-          </button>
-
-          <span className="text-xs font-mono text-noir-400">
-            {navItems.find((n) => n.id === activeTab)?.label}
-          </span>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              className="p-1.5 rounded-lg text-noir-500 hover:text-black dark:text-noir-400 dark:hover:text-white hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors"
+            >
+              {sidebarOpen ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
+            </button>
+            <span className="text-xs font-semibold text-black dark:text-white">
+              {navItems.find((n) => n.id === activeTab)?.label}
+            </span>
+          </div>
         </header>
 
         {/* Dashboard Body */}
