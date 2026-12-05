@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Profile, UserRole, Address } from '@/types/database';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 
 interface AuthContextType {
   user: Profile | null;
@@ -11,6 +12,7 @@ interface AuthContextType {
   login: (credentials: { email?: string; phone?: string }, role?: UserRole, name?: string) => Promise<void>;
   signup: (credentials: { email?: string; phone?: string; name: string }, role?: UserRole) => Promise<void>;
   logout: () => void;
+  deleteAccount: () => Promise<void>;
   switchRole: (newRole: UserRole) => void;
   addAddress: (address: Omit<Address, 'id' | 'user_id'>) => void;
   setDefaultAddress: (id: string) => void;
@@ -24,29 +26,61 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<Profile | null>(null);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState<boolean>(false);
+  const [authTransition, setAuthTransition] = useState<{
+    type: 'signin' | 'signout';
+    name?: string;
+  } | null>(null);
+
+  const triggerSignInAnimation = (name?: string) => {
+    setAuthTransition({ type: 'signin', name });
+    setTimeout(() => {
+      setAuthTransition(null);
+    }, 900);
+  };
+
+  const getAddressKey = (uid?: string) =>
+    uid ? `millet_user_addresses_${uid}` : 'millet_user_addresses_guest';
 
   useEffect(() => {
     try {
       const savedRole = localStorage.getItem('millet_user_role') as UserRole;
       const savedUser = localStorage.getItem('millet_user_profile');
-      const savedAddresses = localStorage.getItem('millet_user_addresses');
 
       if (savedUser) {
-        setUser(JSON.parse(savedUser));
+        const parsedUser = JSON.parse(savedUser);
+        setUser(parsedUser);
         if (savedRole) setRole(savedRole);
+        const savedAddresses = localStorage.getItem(getAddressKey(parsedUser?.id));
+        if (savedAddresses) {
+          setAddresses(JSON.parse(savedAddresses));
+        } else {
+          setAddresses([]);
+        }
       } else {
         setUser(null);
-      }
-
-      if (savedAddresses) {
-        setAddresses(JSON.parse(savedAddresses));
+        setAddresses([]);
       }
     } catch {
       setUser(null);
+      setAddresses([]);
     } finally {
       setIsLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      if (user?.id) {
+        const savedAddresses = localStorage.getItem(getAddressKey(user.id));
+        setAddresses(savedAddresses ? JSON.parse(savedAddresses) : []);
+      } else {
+        setAddresses([]);
+      }
+    } catch {
+      setAddresses([]);
+    }
+  }, [user?.id]);
 
   const login = async (
     credentials: { email?: string; phone?: string },
@@ -58,6 +92,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const cleanEmail = credentials.email?.trim() || undefined;
     const cleanPhone = credentials.phone?.trim() || undefined;
+
+    if (targetRole !== 'admin' && isSupabaseConfigured) {
+      const res = await fetch('/api/auth/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'login', email: cleanEmail, phone: cleanPhone }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.profile) {
+        setIsLoading(false);
+        throw new Error(json.error || 'No account found. Please create an account first.');
+      }
+
+      const loggedInUser = json.profile as Profile;
+      setUser(loggedInUser);
+      setRole(loggedInUser.role);
+      localStorage.setItem('millet_user_role', loggedInUser.role);
+      localStorage.setItem('millet_user_profile', JSON.stringify(loggedInUser));
+      setIsLoading(false);
+      triggerSignInAnimation(loggedInUser.full_name);
+      return;
+    }
 
     // Format display name from input, email username, or fallback for phone login
     const displayName =
@@ -83,6 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('millet_user_role', targetRole);
     localStorage.setItem('millet_user_profile', JSON.stringify(loggedInUser));
     setIsLoading(false);
+    triggerSignInAnimation(loggedInUser.full_name);
   };
 
   const signup = async (
@@ -90,11 +147,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     targetRole: UserRole = 'customer'
   ) => {
     setIsLoading(true);
+    const cleanEmail = credentials.email?.trim() || undefined;
+    const cleanPhone = credentials.phone?.trim() || undefined;
+
+    if (isSupabaseConfigured) {
+      const res = await fetch('/api/auth/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'signup',
+          email: cleanEmail,
+          phone: cleanPhone,
+          name: credentials.name.trim(),
+          role: targetRole,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.profile) {
+        setIsLoading(false);
+        throw new Error(json.error || 'Could not create account.');
+      }
+
+      const newUser = json.profile as Profile;
+      setUser(newUser);
+      setRole(newUser.role);
+      localStorage.setItem('millet_user_role', newUser.role);
+      localStorage.setItem('millet_user_profile', JSON.stringify(newUser));
+      setIsLoading(false);
+      triggerSignInAnimation(newUser.full_name);
+      return;
+    }
+
     await new Promise((res) => setTimeout(res, 200));
     const newUser: Profile = {
       id: `user-${Date.now()}`,
-      email: credentials.email?.trim() || undefined,
-      phone: credentials.phone?.trim() || undefined,
+      email: cleanEmail,
+      phone: cleanPhone,
       full_name: credentials.name.trim(),
       role: targetRole,
       created_at: new Date().toISOString(),
@@ -104,12 +192,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('millet_user_role', targetRole);
     localStorage.setItem('millet_user_profile', JSON.stringify(newUser));
     setIsLoading(false);
+    triggerSignInAnimation(newUser.full_name);
   };
 
   const logout = () => {
-    setUser(null);
+    setShowSignOutConfirm(true);
+  };
+
+  const confirmLogout = () => {
+    setShowSignOutConfirm(false);
+    setAuthTransition({ type: 'signout', name: user?.full_name });
+    setTimeout(() => {
+      setUser(null);
+      localStorage.removeItem('millet_user_profile');
+      localStorage.removeItem('millet_user_role');
+      setAuthTransition(null);
+    }, 700);
+  };
+
+  const deleteAccount = async () => {
+    if (!user) return;
+    if (isSupabaseConfigured) {
+      await fetch('/api/auth/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id: user.id }),
+      });
+    }
     localStorage.removeItem('millet_user_profile');
     localStorage.removeItem('millet_user_role');
+    localStorage.removeItem(getAddressKey(user.id));
+    setAddresses([]);
+    setUser(null);
   };
 
   const switchRole = (newRole: UserRole) => {
@@ -143,7 +257,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     updated.push(newAddr);
     setAddresses(updated);
-    localStorage.setItem('millet_user_addresses', JSON.stringify(updated));
+    localStorage.setItem(getAddressKey(user?.id), JSON.stringify(updated));
   };
 
   const setDefaultAddress = (id: string) => {
@@ -152,7 +266,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       is_default: a.id === id,
     }));
     setAddresses(updated);
-    localStorage.setItem('millet_user_addresses', JSON.stringify(updated));
+    localStorage.setItem(getAddressKey(user?.id), JSON.stringify(updated));
   };
 
   const deleteAddress = (id: string) => {
@@ -161,7 +275,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updated[0].is_default = true;
     }
     setAddresses(updated);
-    localStorage.setItem('millet_user_addresses', JSON.stringify(updated));
+    localStorage.setItem(getAddressKey(user?.id), JSON.stringify(updated));
   };
 
   return (
@@ -174,6 +288,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         signup,
         logout,
+        deleteAccount,
         switchRole,
         addAddress,
         setDefaultAddress,
@@ -181,6 +296,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+
+      {/* Sign Out Disclaimer Confirmation Modal */}
+      {showSignOutConfirm && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-bold text-black dark:text-white">
+                Sign Out?
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                Are you sure you want to sign out of your MILLET CAFE account? You will need to sign back in to view your orders and saved locations.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowSignOutConfirm(false)}
+                className="px-4 py-2 rounded-full text-xs font-semibold border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmLogout}
+                className="px-4 py-2 rounded-full text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors"
+              >
+                Yes, Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Minimal Sign In / Sign Out Toast */}
+      {authTransition && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[110] pointer-events-none animate-in fade-in slide-in-from-top-3 duration-200">
+          <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 shadow-lg">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                authTransition.type === 'signin'
+                  ? 'bg-emerald-500'
+                  : 'bg-zinc-400 dark:bg-zinc-500'
+              }`}
+            />
+            <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
+              {authTransition.type === 'signin'
+                ? `Signed in${authTransition.name ? ` as ${authTransition.name}` : ''}`
+                : 'Signed out'}
+            </span>
+          </div>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 }

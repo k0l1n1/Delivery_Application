@@ -23,14 +23,19 @@ import {
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, addresses, addAddress, deleteAddress, setDefaultAddress, logout } = useAuth();
+  const { user, addresses, addAddress, deleteAddress, setDefaultAddress, logout, deleteAccount } = useAuth();
   const { orders } = useOrders();
+  const userOrders = user
+    ? orders.filter((order) => order.user_id === user.id)
+    : [];
   const { addItem, clearCart } = useCart();
   const { siteSettings } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
 
   const [activeTab, setActiveTab] = useState<'orders' | 'addresses' | 'favorites'>('orders');
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [newBuilding, setNewBuilding] = useState(deliveryLocations[0] || '');
 
   if (!user) {
@@ -103,40 +108,86 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <button
-          onClick={logout}
-          className="flex items-center gap-2 px-4 py-2 rounded-full border border-noir-300 text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors self-start sm:self-auto"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign Out</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            onClick={logout}
+            className="flex items-center gap-2 px-4 py-2 rounded-full border border-noir-300 text-xs font-semibold text-noir-700 dark:text-noir-300 hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+          <button
+            onClick={() => setShowDeleteConfirm(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-full border border-red-300 dark:border-red-900/60 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete Account</span>
+          </button>
+        </div>
       </div>
+
+      {/* Delete Account Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-bold text-black dark:text-white">
+                Delete Account?
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                This will permanently delete your MILLET CAFE account and saved locations from our database. This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isDeletingAccount}
+                onClick={() => setShowDeleteConfirm(false)}
+                className="px-4 py-2 rounded-full text-xs font-semibold border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingAccount}
+                onClick={async () => {
+                  setIsDeletingAccount(true);
+                  await deleteAccount();
+                  setIsDeletingAccount(false);
+                  setShowDeleteConfirm(false);
+                  router.push('/');
+                }}
+                className="px-4 py-2 rounded-full text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50"
+              >
+                {isDeletingAccount ? 'Deleting...' : 'Yes, Delete Account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-noir-200 pb-3">
         <button
           onClick={() => setActiveTab('orders')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-            activeTab === 'orders' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${activeTab === 'orders' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
+            }`}
         >
           <Package className="w-4 h-4" />
-          <span>Order History ({orders.length})</span>
+          <span>Order History ({userOrders.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('addresses')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-            activeTab === 'addresses' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${activeTab === 'addresses' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
+            }`}
         >
           <Building2 className="w-4 h-4" />
           <span>Saved Addresses ({addresses.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('favorites')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-            activeTab === 'favorites' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${activeTab === 'favorites' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
+            }`}
         >
           <Heart className="w-4 h-4" />
           <span>Favorite Outlets</span>
@@ -146,8 +197,8 @@ export default function ProfilePage() {
       {/* Content */}
       {activeTab === 'orders' && (
         <div className="space-y-4">
-          {orders.length > 0 ? (
-            orders.map((order) => (
+          {userOrders.length > 0 ? (
+            userOrders.map((order) => (
               <div
                 key={order.id}
                 className="bg-white rounded-2xl border border-noir-200 p-6 shadow-subtle flex flex-col md:flex-row md:items-center justify-between gap-6"
@@ -158,11 +209,10 @@ export default function ProfilePage() {
                       #{order.order_number}
                     </span>
                     <span
-                      className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full ${
-                        order.status === 'delivered'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
-                          : 'bg-noir-100 text-black border border-noir-300'
-                      }`}
+                      className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full ${order.status === 'delivered'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                        : 'bg-noir-100 text-black border border-noir-300'
+                        }`}
                     >
                       {order.status.replace(/_/g, ' ')}
                     </span>

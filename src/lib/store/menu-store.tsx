@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Restaurant, FoodItem, Coupon } from '@/types/database';
 import { MOCK_RESTAURANTS, MOCK_COUPONS, DELIVERY_LOCATIONS } from '@/lib/data/mock-data';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 
 export interface SiteSettings {
   brandName: string;
@@ -81,6 +82,34 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Fallback to defaults
     }
+
+    if (isSupabaseConfigured && supabase) {
+      (async () => {
+        try {
+          const [{ data: restData }, { data: itemData }, { data: couponData }] = await Promise.all([
+            supabase.from('restaurants').select('*').order('created_at', { ascending: true }),
+            supabase.from('food_items').select('*').order('created_at', { ascending: false }),
+            supabase.from('coupons').select('*').order('created_at', { ascending: false }),
+          ]);
+
+          if (restData && restData.length > 0) {
+            const hydrated: Restaurant[] = restData.map((r: Restaurant) => ({
+              ...r,
+              items: (itemData || []).filter((item: FoodItem) => item.restaurant_id === r.id),
+            }));
+            setRestaurants(hydrated);
+            localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(hydrated));
+          }
+
+          if (couponData && couponData.length > 0) {
+            setCoupons(couponData as Coupon[]);
+            localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(couponData));
+          }
+        } catch {
+          // Keep localStorage fallback on network error
+        }
+      })();
+    }
   }, []);
 
   const persistRestaurants = (updated: Restaurant[]) => {
@@ -115,6 +144,28 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         : r
     );
     persistRestaurants(updated);
+
+    if (isSupabaseConfigured && supabase) {
+      const { id: _localId, ...dbPayload } = newItem;
+      supabase
+        .from('food_items')
+        .insert(dbPayload)
+        .select()
+        .single()
+        .then(({ data }) => {
+          if (data) {
+            setRestaurants((prev) => {
+              const synced = prev.map((r) =>
+                r.id === targetRestId
+                  ? { ...r, items: (r.items || []).map((it) => (it.id === newItem.id ? (data as FoodItem) : it)) }
+                  : r
+              );
+              localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(synced));
+              return synced;
+            });
+          }
+        });
+    }
   };
 
   const updateMenuItem = (id: string, updates: Partial<FoodItem>) => {
@@ -125,6 +176,10 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       ),
     }));
     persistRestaurants(updated);
+
+    if (isSupabaseConfigured && supabase) {
+      supabase.from('food_items').update(updates).eq('id', id).then(() => {});
+    }
   };
 
   const deleteMenuItem = (id: string) => {
@@ -133,11 +188,22 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       items: (r.items || []).filter((item) => item.id !== id),
     }));
     persistRestaurants(updated);
+
+    if (isSupabaseConfigured && supabase) {
+      supabase.from('food_items').delete().eq('id', id).then(() => {});
+    }
   };
 
   const updateOutlet = (id: string, updates: Partial<Restaurant>) => {
     const updated = restaurants.map((r) => (r.id === id ? { ...r, ...updates } : r));
     persistRestaurants(updated);
+
+    if (isSupabaseConfigured && supabase) {
+      const { items: _items, ...dbUpdates } = updates;
+      if (Object.keys(dbUpdates).length > 0) {
+        supabase.from('restaurants').update(dbUpdates).eq('id', id).then(() => {});
+      }
+    }
   };
 
   const updateSiteSettings = (updates: Partial<SiteSettings>) => {
@@ -152,23 +218,53 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       id: `cp-${Date.now()}`,
     };
     persistCoupons([created, ...coupons]);
+
+    if (isSupabaseConfigured && supabase) {
+      supabase
+        .from('coupons')
+        .insert(couponData)
+        .select()
+        .single()
+        .then(({ data }) => {
+          if (data) {
+            setCoupons((prev) => {
+              const synced = prev.map((c) => (c.id === created.id ? (data as Coupon) : c));
+              localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(synced));
+              return synced;
+            });
+          }
+        });
+    }
   };
 
   const updateCoupon = (id: string, updates: Partial<Coupon>) => {
     const updated = coupons.map((c) => (c.id === id ? { ...c, ...updates } : c));
     persistCoupons(updated);
+
+    if (isSupabaseConfigured && supabase) {
+      supabase.from('coupons').update(updates).eq('id', id).then(() => {});
+    }
   };
 
   const deleteCoupon = (id: string) => {
     const updated = coupons.filter((c) => c.id !== id);
     persistCoupons(updated);
+
+    if (isSupabaseConfigured && supabase) {
+      supabase.from('coupons').delete().eq('id', id).then(() => {});
+    }
   };
 
   const toggleCoupon = (id: string) => {
+    const target = coupons.find((c) => c.id === id);
     const updated = coupons.map((c) =>
       c.id === id ? { ...c, is_active: !c.is_active } : c
     );
     persistCoupons(updated);
+
+    if (isSupabaseConfigured && supabase && target) {
+      supabase.from('coupons').update({ is_active: !target.is_active }).eq('id', id).then(() => {});
+    }
   };
 
   return (

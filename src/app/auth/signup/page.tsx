@@ -44,9 +44,14 @@ export default function SignupPage() {
     }
 
     setLoading(true);
-    await signup({ name: trimmedName, ...result.credentials }, 'customer');
-    setLoading(false);
-    router.push(redirectPath);
+    try {
+      await signup({ name: trimmedName, ...result.credentials }, 'customer');
+      router.push(redirectPath);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create account.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

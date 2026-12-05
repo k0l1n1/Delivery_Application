@@ -50,9 +50,14 @@ export default function LoginPage() {
     }
 
     setLoading(true);
-    await login(result.credentials, 'customer');
-    setLoading(false);
-    router.push(redirectPath);
+    try {
+      await login(result.credentials, 'customer');
+      router.push(redirectPath);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No account found. Please create an account first.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
