@@ -53,6 +53,8 @@ export default function AdminDashboard() {
     updateMenuItem,
     deleteMenuItem,
     updateOutlet,
+    addOutlet,
+    deleteOutlet,
     updateSiteSettings,
     addCoupon,
     updateCoupon,
@@ -63,6 +65,11 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [menuSearch, setMenuSearch] = useState('');
+  const [isAddingOutlet, setIsAddingOutlet] = useState(false);
+  const [newOutletName, setNewOutletName] = useState('');
+  const [newOutletAddress, setNewOutletAddress] = useState('');
+  const [newOutletFee, setNewOutletFee] = useState('0');
+  const [newOutletMinOrder, setNewOutletMinOrder] = useState('50');
 
   // Add / Edit Menu / Combo modal state
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
@@ -602,20 +609,131 @@ export default function AdminDashboard() {
                 <div>
                   <h2 className="text-lg font-bold text-black">Outlet Configuration</h2>
                   <p className="text-xs text-noir-500 font-mono">
-                    Edit your single {siteSettings.brandName} kitchen outlet details
+                    Manage your {siteSettings.brandName} kitchen outlets ({restaurants.length})
                   </p>
                 </div>
-                <button
-                  onClick={() => updateOutlet(mainOutlet.id, { is_active: !mainOutlet.is_active })}
-                  className={`px-3 py-1 rounded-full font-mono text-[10px] uppercase font-bold border ${
-                    mainOutlet.is_active
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                      : 'bg-noir-100 text-noir-500 border-noir-300'
-                  }`}
-                >
-                  {mainOutlet.is_active ? 'Active Outlet' : 'Paused'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingOutlet((prev) => !prev)}
+                    className="px-3 py-1.5 rounded-full bg-black text-white text-[10px] font-semibold hover:bg-noir-800 transition-colors"
+                  >
+                    {isAddingOutlet ? 'Cancel' : '+ Add Outlet'}
+                  </button>
+                  <button
+                    onClick={() => updateOutlet(mainOutlet.id, { is_active: !mainOutlet.is_active })}
+                    className={`px-3 py-1 rounded-full font-mono text-[10px] uppercase font-bold border ${
+                      mainOutlet.is_active
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                        : 'bg-noir-100 text-noir-500 border-noir-300'
+                    }`}
+                  >
+                    {mainOutlet.is_active ? 'Active Outlet' : 'Paused'}
+                  </button>
+                </div>
               </div>
+
+              {isAddingOutlet && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newOutletName.trim() || !newOutletAddress.trim()) return;
+                    addOutlet({
+                      name: newOutletName.trim(),
+                      address: newOutletAddress.trim(),
+                      delivery_fee: Math.round(Number(newOutletFee || 0) * 100),
+                      minimum_order: Math.round(Number(newOutletMinOrder || 0) * 100),
+                    });
+                    setNewOutletName('');
+                    setNewOutletAddress('');
+                    setNewOutletFee('0');
+                    setNewOutletMinOrder('50');
+                    setIsAddingOutlet(false);
+                  }}
+                  className="p-4 rounded-2xl border border-noir-200 bg-noir-50 space-y-3"
+                >
+                  <h3 className="text-xs font-bold text-black uppercase font-mono">Add New Store / Outlet</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Outlet Name (e.g. MILLET CAFE - North)"
+                      value={newOutletName}
+                      onChange={(e) => setNewOutletName(e.target.value)}
+                      className="p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Kitchen Address (e.g. North Campus Hub)"
+                      value={newOutletAddress}
+                      onChange={(e) => setNewOutletAddress(e.target.value)}
+                      className="p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Delivery Fee (₹)"
+                      value={newOutletFee}
+                      onChange={(e) => setNewOutletFee(e.target.value)}
+                      className="p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Min Order (₹)"
+                      value={newOutletMinOrder}
+                      onChange={(e) => setNewOutletMinOrder(e.target.value)}
+                      className="p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800 transition-colors"
+                  >
+                    Create Outlet
+                  </button>
+                </form>
+              )}
+
+              {restaurants.length > 1 && (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-mono uppercase text-noir-500">All Outlets</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {restaurants.map((outlet) => (
+                      <div
+                        key={outlet.id}
+                        className="flex items-center justify-between p-3 rounded-2xl border border-noir-200 bg-noir-50"
+                      >
+                        <div>
+                          <p className="text-xs font-bold text-black">{outlet.name}</p>
+                          <p className="text-[11px] text-noir-500">{outlet.address}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => updateOutlet(outlet.id, { is_active: !outlet.is_active })}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-mono uppercase border ${
+                              outlet.is_active
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                : 'bg-noir-100 text-noir-500 border-noir-300'
+                            }`}
+                          >
+                            {outlet.is_active ? 'Active' : 'Paused'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteOutlet(outlet.id)}
+                            className="px-2.5 py-1 rounded-full text-[10px] font-mono uppercase border border-red-200 text-red-600 hover:bg-red-50"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <form onSubmit={handleSaveOutlet} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

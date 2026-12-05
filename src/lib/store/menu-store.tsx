@@ -30,6 +30,15 @@ interface MenuContextType {
   updateMenuItem: (id: string, updates: Partial<FoodItem>) => void;
   deleteMenuItem: (id: string) => void;
   updateOutlet: (id: string, updates: Partial<Restaurant>) => void;
+  addOutlet: (outlet: {
+    name: string;
+    address: string;
+    delivery_fee: number;
+    minimum_order: number;
+    opening_time?: string;
+    closing_time?: string;
+  }) => void;
+  deleteOutlet: (id: string) => void;
   updateSiteSettings: (updates: Partial<SiteSettings>) => void;
   addCoupon: (coupon: Omit<Coupon, 'id'>) => void;
   updateCoupon: (id: string, updates: Partial<Coupon>) => void;
@@ -206,6 +215,73 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const addOutlet = (outletData: {
+    name: string;
+    address: string;
+    delivery_fee: number;
+    minimum_order: number;
+    opening_time?: string;
+    closing_time?: string;
+  }) => {
+    const slugBase = outletData.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const newOutlet: Restaurant = {
+      id: `outlet-${Date.now()}`,
+      name: outletData.name,
+      slug: `${slugBase}-${Date.now().toString().slice(-4)}`,
+      description: 'Organic millet bowls, curated wholesome combos, and cold-pressed drinks.',
+      cover_image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=80',
+      rating: 4.8,
+      rating_count: 100,
+      delivery_time_min: 15,
+      delivery_time_max: 25,
+      delivery_fee: outletData.delivery_fee,
+      minimum_order: outletData.minimum_order,
+      price_range: '₹',
+      address: outletData.address,
+      city: 'Campus',
+      is_active: true,
+      is_verified: true,
+      opening_time: outletData.opening_time || '11:00:00',
+      closing_time: outletData.closing_time || '23:30:00',
+      cuisines: ['Millet Bowls', 'Combos', 'Cold-Pressed Drinks'],
+      items: [],
+    };
+    persistRestaurants([...restaurants, newOutlet]);
+
+    if (isSupabaseConfigured && supabase) {
+      const { id: _localId, items: _items, ...dbPayload } = newOutlet;
+      supabase
+        .from('restaurants')
+        .insert(dbPayload)
+        .select()
+        .single()
+        .then(({ data }) => {
+          if (data) {
+            setRestaurants((prev) => {
+              const synced = prev.map((r) =>
+                r.id === newOutlet.id ? { ...(data as Restaurant), items: [] } : r
+              );
+              localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(synced));
+              return synced;
+            });
+          }
+        });
+    }
+  };
+
+  const deleteOutlet = (id: string) => {
+    if (restaurants.length <= 1) return;
+    const updated = restaurants.filter((r) => r.id !== id);
+    persistRestaurants(updated);
+
+    if (isSupabaseConfigured && supabase) {
+      supabase.from('restaurants').delete().eq('id', id).then(() => {});
+    }
+  };
+
   const updateSiteSettings = (updates: Partial<SiteSettings>) => {
     const updated = { ...siteSettings, ...updates };
     setSiteSettings(updated);
@@ -277,6 +353,8 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         updateMenuItem,
         deleteMenuItem,
         updateOutlet,
+        addOutlet,
+        deleteOutlet,
         updateSiteSettings,
         addCoupon,
         updateCoupon,
