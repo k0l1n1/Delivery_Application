@@ -39,7 +39,7 @@ export default function CheckoutPage() {
     totalAmount,
     clearCart,
   } = useCart();
-  const { addresses, addAddress, user, isLoading: authLoading } = useAuth();
+  const { addresses, addAddress, deleteAddress, user, isLoading: authLoading } = useAuth();
   const { createOrder } = useOrders();
   const { siteSettings } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
@@ -139,6 +139,7 @@ export default function CheckoutPage() {
     e.preventDefault();
     if (!newBuildingName) return;
 
+    addresses.forEach((a) => deleteAddress(a.id));
     addAddress({
       label: 'Delivery Location',
       building_name: newBuildingName,
@@ -331,60 +332,41 @@ export default function CheckoutPage() {
                 onClick={() => setIsAddAddressModalOpen(true)}
                 className="flex items-center gap-1 text-xs font-semibold text-black hover:text-noir-600 font-mono transition-colors"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Location</span>
+                <span>{selectedAddress ? 'Change Location' : '+ Select Location'}</span>
               </button>
             </div>
 
-            {addresses.length === 0 ? (
+            {!selectedAddress ? (
               <div
                 className={`p-6 text-center bg-noir-50 rounded-2xl border border-dashed space-y-2 ${
                   fieldErrors.address ? '!border-red-500' : 'border-noir-300'
                 }`}
               >
-                <p className="text-xs font-semibold text-black">No delivery address saved yet</p>
+                <p className="text-xs font-semibold text-black">No delivery location selected yet</p>
                 <button
                   type="button"
                   onClick={() => setIsAddAddressModalOpen(true)}
                   className="px-4 py-2 rounded-full bg-black text-white text-xs font-semibold"
                 >
-                  Add Your Delivery Location
+                  Select Delivery Location
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {addresses.map((addr) => {
-                  const isSelected = selectedAddressId === addr.id;
-                  return (
-                    <div
-                      key={addr.id}
-                      onClick={() => {
-                        setSelectedAddressId(addr.id);
-                        setFieldErrors((prev) => ({ ...prev, address: undefined }));
-                      }}
-                      className={`p-4 rounded-2xl border text-xs cursor-pointer transition-colors space-y-1.5 ${
-                        isSelected
-                          ? 'border-black bg-noir-50 text-black shadow-sm'
-                          : 'border-noir-200 hover:border-noir-300 text-noir-700'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold font-mono text-xs text-black">
-                          {addr.building_name}
-                        </span>
-                        {isSelected && <Check className="w-4 h-4 text-black" />}
-                      </div>
-                      {(addr.room_number || addr.block_wing || addr.floor) && (
-                        <p className="text-[11px] text-noir-500 font-mono">
-                          {[addr.room_number, addr.block_wing, addr.floor].filter(Boolean).join(' • ')}
-                        </p>
-                      )}
-                      {addr.landmark && (
-                        <p className="text-[10px] text-noir-400 italic">Near: {addr.landmark}</p>
-                      )}
-                    </div>
-                  );
-                })}
+              <div className="p-4 rounded-2xl border border-black bg-noir-50 text-black shadow-sm text-xs space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold font-mono text-xs text-black">
+                    {selectedAddress.building_name}
+                  </span>
+                  <Check className="w-4 h-4 text-black" />
+                </div>
+                {(selectedAddress.room_number || selectedAddress.block_wing || selectedAddress.floor) && (
+                  <p className="text-[11px] text-noir-500 font-mono">
+                    {[selectedAddress.room_number, selectedAddress.block_wing, selectedAddress.floor].filter(Boolean).join(' • ')}
+                  </p>
+                )}
+                {selectedAddress.landmark && (
+                  <p className="text-[10px] text-noir-400 italic">Near: {selectedAddress.landmark}</p>
+                )}
               </div>
             )}
 
