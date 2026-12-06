@@ -17,6 +17,7 @@ interface AuthContextType {
   deleteAccount: () => Promise<void>;
   switchRole: (newRole: UserRole) => void;
   addAddress: (address: Omit<Address, 'id' | 'user_id'>) => void;
+  setSingleAddress: (address: Omit<Address, 'id' | 'user_id'>) => void;
   setDefaultAddress: (id: string) => void;
   deleteAddress: (id: string) => void;
 }
@@ -270,6 +271,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(getAddressKey(user?.id), JSON.stringify(updated));
   };
 
+  const setSingleAddress = (addrData: Omit<Address, 'id' | 'user_id'>) => {
+    const formattedStreet =
+      addrData.street_address ||
+      [addrData.room_number, addrData.block_wing, addrData.floor, addrData.building_name]
+        .filter(Boolean)
+        .join(', ');
+
+    const newAddr: Address = {
+      ...addrData,
+      street_address: formattedStreet,
+      id: `addr-${Date.now()}`,
+      user_id: user?.id || 'guest',
+      is_default: true,
+    };
+
+    const updated = [newAddr];
+    setAddresses(updated);
+    localStorage.setItem(getAddressKey(user?.id), JSON.stringify(updated));
+  };
+
   const setDefaultAddress = (id: string) => {
     const updated = addresses.map((a) => ({
       ...a,
@@ -301,6 +322,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deleteAccount,
         switchRole,
         addAddress,
+        setSingleAddress,
         setDefaultAddress,
         deleteAddress,
       }}

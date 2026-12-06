@@ -39,7 +39,7 @@ export default function CheckoutPage() {
     totalAmount,
     clearCart,
   } = useCart();
-  const { addresses, addAddress, deleteAddress, user, isLoading: authLoading } = useAuth();
+  const { addresses, setSingleAddress, user, isLoading: authLoading } = useAuth();
   const { createOrder } = useOrders();
   const { siteSettings } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
@@ -133,14 +133,13 @@ export default function CheckoutPage() {
     );
   }
 
-  const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses[0];
+  const selectedAddress = addresses[0];
 
   const handleAddNewAddress = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBuildingName) return;
 
-    addresses.forEach((a) => deleteAddress(a.id));
-    addAddress({
+    setSingleAddress({
       label: 'Delivery Location',
       building_name: newBuildingName,
       block_wing: '',
