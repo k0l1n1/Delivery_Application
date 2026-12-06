@@ -100,7 +100,28 @@ export async function POST(req: NextRequest) {
         user_metadata: { full_name: name, role },
       });
 
-      if (authErr || !authData.user) {
+      let authUserId = authData?.user?.id;
+      if (authErr && authErr.message?.toLowerCase().includes('already')) {
+        // Clean up orphan auth user if no profile exists
+        const { data: { users } } = await supabase.auth.admin.listUsers();
+        const orphan = (users || []).find((u) => u.email === resolvedEmail);
+        if (orphan) {
+          await supabase.auth.admin.deleteUser(orphan.id);
+          const { data: retryData, error: retryErr } = await supabase.auth.admin.createUser({
+            email: resolvedEmail,
+            password,
+            email_confirm: true,
+            user_metadata: { full_name: name, role },
+          });
+          if (retryErr || !retryData.user) {
+            return NextResponse.json(
+              { error: retryErr?.message || 'Could not create auth user.' },
+              { status: 400 }
+            );
+          }
+          authUserId = retryData.user.id;
+        }
+      } else if (authErr || !authUserId) {
         return NextResponse.json(
           { error: authErr?.message || 'Could not create auth user.' },
           { status: 400 }
@@ -110,7 +131,7 @@ export async function POST(req: NextRequest) {
       const { data, error } = await supabase
         .from('profiles')
         .insert({
-          id: authData.user.id,
+          id: authUserId,
           email: resolvedEmail,
           phone: phone || null,
           full_name: name,
@@ -120,19 +141,46 @@ export async function POST(req: NextRequest) {
         .single();
 
       if (error) {
-        await supabase.auth.admin.deleteUser(authData.user.id);
+        if (authUserId) await supabase.auth.admin.deleteUser(authUserId);
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
       return NextResponse.json({ profile: data });
     }
 
     if (action === 'delete') {
-      const { id } = body;
+      const { id, email: reqEmail } = body;
       if (!id) {
         return NextResponse.json({ error: 'User ID is required.' }, { status: 400 });
       }
-      await supabase.from('profiles').delete().eq('id', id);
+
+      const { data: profileRow } = await supabase
+        .from('profiles')
+        .select('email')
+        .eq('id', id)
+        .maybeSingle();
+
+      // Remove dependent rows blocked by ON DELETE RESTRICT (e.g. orders)
+      await supabase.from('favorites').delete().eq('user_id', id);
+      await supabase.from('reviews').delete().eq('user_id', id);
+      await supabase.from('addresses').delete().eq('user_id', id);
+      await supabase.from('carts').delete().eq('user_id', id);
+      await supabase.from('orders').delete().eq('user_id', id);
+
+      const { error: delProfileErr } = await supabase.from('profiles').delete().eq('id', id);
+      if (delProfileErr) {
+        return NextResponse.json({ error: delProfileErr.message }, { status: 400 });
+      }
+
       await supabase.auth.admin.deleteUser(id).catch(() => {});
+      const targetEmail = reqEmail || profileRow?.email;
+      if (targetEmail) {
+        const { data: { users } } = await supabase.auth.admin.listUsers();
+        const authUser = (users || []).find((u) => u.email === targetEmail);
+        if (authUser) {
+          await supabase.auth.admin.deleteUser(authUser.id).catch(() => {});
+        }
+      }
+
       return NextResponse.json({ deleted: true });
     }
 

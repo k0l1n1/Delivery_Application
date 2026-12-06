@@ -224,11 +224,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const deleteAccount = async () => {
     if (!user) return;
     if (isSupabaseConfigured) {
-      await fetch('/api/auth/profile', {
+      const res = await fetch('/api/auth/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'delete', id: user.id }),
+        body: JSON.stringify({ action: 'delete', id: user.id, email: user.email }),
       });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error || 'Could not delete account.');
+      }
     }
     localStorage.removeItem('millet_user_profile');
     localStorage.removeItem('millet_user_role');
