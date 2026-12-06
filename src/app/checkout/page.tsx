@@ -133,7 +133,11 @@ export default function CheckoutPage() {
     );
   }
 
-  const selectedAddress = addresses[0];
+  const rawAddress = addresses[0];
+  const selectedAddress =
+    rawAddress && deliveryLocations.includes(rawAddress.building_name)
+      ? rawAddress
+      : undefined;
 
   const handleAddNewAddress = (e: React.FormEvent) => {
     e.preventDefault();
@@ -276,7 +280,7 @@ export default function CheckoutPage() {
       student_roll_no: studentRoll,
       restaurant_id: restaurantId || 'millet-main',
       restaurant_name: restaurantName || 'MILLET CAFE – Central Hub',
-      delivery_address: selectedAddress,
+      delivery_address: selectedAddress!,
       status: 'placed',
       subtotal_amount: subtotal,
       delivery_fee: deliveryFee,

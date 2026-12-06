@@ -31,6 +31,9 @@ export default function ProfilePage() {
   const { addItem, clearCart } = useCart();
   const { siteSettings } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
+  const activeAddresses = addresses.filter((addr) =>
+    deliveryLocations.includes(addr.building_name)
+  );
 
   const [activeTab, setActiveTab] = useState<'orders' | 'addresses' | 'favorites'>('orders');
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
@@ -182,7 +185,7 @@ export default function ProfilePage() {
             }`}
         >
           <Building2 className="w-4 h-4" />
-          <span>Saved Addresses ({addresses.length})</span>
+          <span>Saved Addresses ({activeAddresses.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('favorites')}
@@ -271,7 +274,7 @@ export default function ProfilePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {addresses.map((addr) => (
+            {activeAddresses.map((addr) => (
               <div
                 key={addr.id}
                 className="bg-white rounded-2xl border border-noir-200 p-5 shadow-subtle space-y-3 flex flex-col justify-between"
