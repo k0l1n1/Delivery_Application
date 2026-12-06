@@ -17,7 +17,7 @@ const OrderContext = createContext<OrderContextType | undefined>(undefined);
 export function OrderProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
 
-  // Load orders from localStorage
+  // Load orders from localStorage & hydrate from Supabase
   useEffect(() => {
     try {
       const savedOrders = localStorage.getItem('millet_orders');
@@ -27,6 +27,16 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
+
+    fetch('/api/orders')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json && Array.isArray(json.orders) && json.orders.length > 0) {
+          setOrders(json.orders);
+          localStorage.setItem('millet_orders', JSON.stringify(json.orders));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Save orders to localStorage
@@ -49,6 +59,26 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 
     const updated = [newOrder, ...orders];
     saveOrders(updated);
+
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create', order: newOrder }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.order) {
+          setOrders((prev) => {
+            const synced = prev.map((o) =>
+              o.order_number === newOrder.order_number ? { ...o, ...json.order } : o
+            );
+            localStorage.setItem('millet_orders', JSON.stringify(synced));
+            return synced;
+          });
+        }
+      })
+      .catch(() => {});
+
     return newOrder;
   };
 
@@ -69,6 +99,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       return o;
     });
     saveOrders(updated);
+
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'updateStatus', orderId, status: newStatus }),
+    }).catch(() => {});
   };
 
   const cancelOrder = (orderId: string) => {

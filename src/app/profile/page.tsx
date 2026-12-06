@@ -23,7 +23,7 @@ import {
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, addresses, addAddress, deleteAddress, setDefaultAddress, logout, deleteAccount } = useAuth();
+  const { user, addresses, setSingleAddress, deleteAddress, setDefaultAddress, logout, deleteAccount } = useAuth();
   const { orders } = useOrders();
   const userOrders = user
     ? orders.filter((order) => order.user_id === user.id)
@@ -56,7 +56,7 @@ export default function ProfilePage() {
     e.preventDefault();
     if (!newBuilding) return;
 
-    addAddress({
+    setSingleAddress({
       label: 'Delivery Location',
       building_name: newBuilding,
       block_wing: '',
