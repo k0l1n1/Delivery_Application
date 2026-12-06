@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useMenu } from '@/lib/store/menu-store';
@@ -45,6 +46,7 @@ const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
 type AdminTab = 'overview' | 'menu' | 'canteens' | 'coupons' | 'orders' | 'storefront';
 
 export default function AdminDashboard() {
+  const router = useRouter();
   const { user, isLoading } = useAuth();
   const { orders, updateOrderStatus } = useOrders();
   const {
@@ -295,34 +297,16 @@ export default function AdminDashboard() {
     });
   };
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!isLoading && (!user || user.role !== 'admin')) {
+      router.replace('/auth/login?redirect=/admin/dashboard');
+    }
+  }, [isLoading, user, router]);
+
+  if (isLoading || !user || user.role !== 'admin') {
     return (
       <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-4">
         <Loader2 className="w-6 h-6 animate-spin mx-auto text-noir-400" />
-        <p className="text-xs font-mono text-noir-500">Verifying admin access...</p>
-      </div>
-    );
-  }
-
-  if (!user || user.role !== 'admin') {
-    return (
-      <div className="max-w-md mx-auto py-24 px-4 text-center space-y-6">
-        <div className="w-16 h-16 rounded-full bg-noir-100 dark:bg-noir-900 border border-noir-200 dark:border-noir-800 flex items-center justify-center mx-auto text-black dark:text-white">
-          <Lock className="w-7 h-7" />
-        </div>
-        <div className="space-y-2">
-          <h2 className="text-2xl font-bold tracking-tight text-black dark:text-white">Admin Access Required</h2>
-          <p className="text-xs text-noir-500 dark:text-noir-400 font-mono">
-            Sign in with the administrator account to manage the platform.
-          </p>
-        </div>
-        <Link
-          href="/auth/login?redirect=/admin/dashboard"
-          className="w-full py-3.5 rounded-full bg-black text-white dark:bg-white dark:text-black hover:bg-noir-800 dark:hover:bg-noir-200 text-xs font-semibold tracking-wide flex items-center justify-center gap-2 transition-colors"
-        >
-          <span>Sign In as Admin</span>
-          <ArrowRight className="w-4 h-4" />
-        </Link>
       </div>
     );
   }
