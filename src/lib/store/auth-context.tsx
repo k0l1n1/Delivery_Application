@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { Profile, UserRole, Address } from '@/types/database';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -23,6 +24,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [role, setRole] = useState<UserRole>('customer');
   const [user, setUser] = useState<Profile | null>(null);
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -214,6 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem('millet_user_profile');
       localStorage.removeItem('millet_user_role');
       setAuthTransition(null);
+      router.push('/auth/login');
     }, 700);
   };
 
