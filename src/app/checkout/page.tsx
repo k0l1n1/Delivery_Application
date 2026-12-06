@@ -46,6 +46,7 @@ export default function CheckoutPage() {
 
   const [customerName, setCustomerName] = useState(user?.full_name || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
+  const [alternatePhone, setAlternatePhone] = useState('');
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     addresses[0]?.id || ''
   );
@@ -164,9 +165,11 @@ export default function CheckoutPage() {
     if (!customerName.trim()) {
       errors.name = 'Full name is required.';
     }
-    const phoneCheck = validatePhoneNumber(customerPhone);
-    if (!phoneCheck.valid) {
-      errors.phone = phoneCheck.error;
+    if (customerPhone.trim()) {
+      const phoneCheck = validatePhoneNumber(customerPhone);
+      if (!phoneCheck.valid) {
+        errors.phone = phoneCheck.error;
+      }
     }
 
     if (Object.keys(errors).length > 0) {
@@ -419,10 +422,9 @@ export default function CheckoutPage() {
                   )}
                 </div>
                 <div>
-                  <label className="text-xs font-mono uppercase text-noir-500">Phone Number</label>
+                  <label className="text-xs font-mono uppercase text-noir-500">Phone Number (Optional)</label>
                   <input
                     type="tel"
-                    required
                     value={customerPhone}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -463,6 +465,18 @@ export default function CheckoutPage() {
                       </p>
                     )
                   )}
+                </div>
+                <div>
+                  <label className="text-xs font-mono uppercase text-noir-500">
+                    Alternate Phone (Optional)
+                  </label>
+                  <input
+                    type="tel"
+                    value={alternatePhone}
+                    onChange={(e) => setAlternatePhone(e.target.value)}
+                    placeholder="Optional backup number"
+                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                  />
                 </div>
               </div>
 
