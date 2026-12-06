@@ -46,7 +46,6 @@ export default function CheckoutPage() {
 
   const [customerName, setCustomerName] = useState(user?.full_name || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
-  const [alternatePhone, setAlternatePhone] = useState('');
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     addresses[0]?.id || ''
   );
@@ -322,9 +321,8 @@ export default function CheckoutPage() {
           {/* Step 1: Address Selection */}
           <div
             ref={addressSectionRef}
-            className={`bg-white rounded-3xl border p-6 shadow-subtle space-y-4 transition-colors ${
-              fieldErrors.address ? '!border-red-500' : 'border-noir-200'
-            }`}
+            className={`bg-white rounded-3xl border p-6 shadow-subtle space-y-4 transition-colors ${fieldErrors.address ? '!border-red-500' : 'border-noir-200'
+              }`}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -344,9 +342,8 @@ export default function CheckoutPage() {
 
             {!selectedAddress ? (
               <div
-                className={`p-6 text-center bg-noir-50 rounded-2xl border border-dashed space-y-2 ${
-                  fieldErrors.address ? '!border-red-500' : 'border-noir-300'
-                }`}
+                className={`p-6 text-center bg-noir-50 rounded-2xl border border-dashed space-y-2 ${fieldErrors.address ? '!border-red-500' : 'border-noir-300'
+                  }`}
               >
                 <p className="text-xs font-semibold text-black">No delivery location selected yet</p>
                 <button
@@ -387,9 +384,8 @@ export default function CheckoutPage() {
           {/* Step 2: Student Roll No & Instructions */}
           <div
             ref={recipientSectionRef}
-            className={`bg-white rounded-3xl border p-6 shadow-subtle space-y-4 transition-colors ${
-              fieldErrors.name || fieldErrors.phone ? '!border-red-500' : 'border-noir-200'
-            }`}
+            className={`bg-white rounded-3xl border p-6 shadow-subtle space-y-4 transition-colors ${fieldErrors.name || fieldErrors.phone ? '!border-red-500' : 'border-noir-200'
+              }`}
           >
             <div className="flex items-center gap-2">
               <div className="w-6 h-6 rounded-full bg-black text-white flex items-center justify-center text-xs font-mono">
@@ -411,9 +407,8 @@ export default function CheckoutPage() {
                       if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
                     }}
                     placeholder="Enter your name"
-                    className={`w-full mt-1 p-2.5 rounded-xl border text-xs ${
-                      fieldErrors.name ? '!border-red-500' : 'border-noir-300'
-                    }`}
+                    className={`w-full mt-1 p-2.5 rounded-xl border text-xs ${fieldErrors.name ? '!border-red-500' : 'border-noir-300'
+                      }`}
                   />
                   {fieldErrors.name && (
                     <p className="text-[11px] font-mono text-red-600 dark:text-red-400 mt-1">
@@ -448,9 +443,8 @@ export default function CheckoutPage() {
                       }
                     }}
                     placeholder="Enter phone number"
-                    className={`w-full mt-1 p-2.5 rounded-xl border text-xs font-mono ${
-                      fieldErrors.phone ? '!border-red-500' : 'border-noir-300'
-                    }`}
+                    className={`w-full mt-1 p-2.5 rounded-xl border text-xs font-mono ${fieldErrors.phone ? '!border-red-500' : 'border-noir-300'
+                      }`}
                   />
                   {fieldErrors.phone ? (
                     <p className="text-[11px] font-mono text-red-600 dark:text-red-400 mt-1">
@@ -465,18 +459,6 @@ export default function CheckoutPage() {
                       </p>
                     )
                   )}
-                </div>
-                <div>
-                  <label className="text-xs font-mono uppercase text-noir-500">
-                    Alternate Phone (Optional)
-                  </label>
-                  <input
-                    type="tel"
-                    value={alternatePhone}
-                    onChange={(e) => setAlternatePhone(e.target.value)}
-                    placeholder="Optional backup number"
-                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
-                  />
                 </div>
               </div>
 
