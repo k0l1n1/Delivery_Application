@@ -29,7 +29,7 @@ export default function ProfilePage() {
     ? orders.filter((order) => order.user_id === user.id)
     : [];
   const { addItem, clearCart } = useCart();
-  const { siteSettings } = useMenu();
+  const { siteSettings, restaurants } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
   const activeAddresses = addresses.filter((addr) =>
     deliveryLocations.includes(addr.building_name)
@@ -72,9 +72,15 @@ export default function ProfilePage() {
 
   const handleReorder = (order: (typeof orders)[0]) => {
     clearCart();
-    const rest = MOCK_RESTAURANTS.find((r) => r.id === order.restaurant_id) || MOCK_RESTAURANTS[0];
+    const liveRestaurants = restaurants.length > 0 ? restaurants : MOCK_RESTAURANTS;
+    const rest =
+      liveRestaurants.find((r) => r.id === order.restaurant_id) || liveRestaurants[0];
+    const allLiveItems = liveRestaurants.flatMap((r) => r.items || []);
     order.items.forEach((item) => {
-      const foodItem = rest.items?.find((i) => i.id === item.food_item_id) || {
+      const foodItem =
+        allLiveItems.find(
+          (i) => i.id === item.food_item_id || i.name === item.food_name
+        ) || {
         id: item.food_item_id,
         restaurant_id: order.restaurant_id,
         name: item.food_name,
