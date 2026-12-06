@@ -82,6 +82,7 @@ export default function AdminDashboard() {
   const [itemDesc, setItemDesc] = useState('');
   const [itemCategory, setItemCategory] = useState<'Combo' | 'Non Veg' | 'Veg' | 'Drinks' | 'Snacks'>('Combo');
   const [itemIsVeg, setItemIsVeg] = useState(true);
+  const [itemRestaurantId, setItemRestaurantId] = useState('');
   const [itemPrice, setItemPrice] = useState('');
   const [itemComparePrice, setItemComparePrice] = useState('');
   const [itemImageUrl, setItemImageUrl] = useState('');
@@ -140,6 +141,7 @@ export default function AdminDashboard() {
     setItemDesc('');
     setItemCategory('Combo');
     setItemIsVeg(true);
+    setItemRestaurantId(mainOutlet?.id || 'millet-main');
     setItemPrice('');
     setItemComparePrice('');
     setItemImageUrl('');
@@ -154,6 +156,7 @@ export default function AdminDashboard() {
     const matchedCat = validCategories.find((c) => c.toLowerCase() === item.category_name?.toLowerCase()) || 'Veg';
     setItemCategory(matchedCat);
     setItemIsVeg(item.is_veg);
+    setItemRestaurantId(item.restaurant_id || mainOutlet?.id || 'millet-main');
     setItemPrice(String(Math.round(item.price / 100)));
     setItemComparePrice(item.compare_at_price ? String(Math.round(item.compare_at_price / 100)) : '');
     setItemImageUrl(item.image_url || '');
@@ -183,7 +186,7 @@ export default function AdminDashboard() {
       updateMenuItem(editingItemId, payload);
     } else {
       addMenuItem({
-        restaurant_id: mainOutlet?.id || 'millet-main',
+        restaurant_id: itemRestaurantId || mainOutlet?.id || 'millet-main',
         is_available: true,
         ...payload,
       });
@@ -1072,6 +1075,23 @@ export default function AdminDashboard() {
             </h3>
 
             <form onSubmit={handleCreateMenuItem} className="space-y-3">
+              {restaurants.length > 1 && !editingItemId && (
+                <div>
+                  <label className="text-xs font-mono uppercase text-noir-500">Store / Outlet</label>
+                  <select
+                    value={itemRestaurantId || mainOutlet?.id || ''}
+                    onChange={(e) => setItemRestaurantId(e.target.value)}
+                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs bg-white"
+                  >
+                    {restaurants.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="text-xs font-mono uppercase text-noir-500">Item / Combo Name</label>
                 <input

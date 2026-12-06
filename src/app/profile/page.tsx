@@ -191,7 +191,7 @@ export default function ProfilePage() {
             }`}
         >
           <Building2 className="w-4 h-4" />
-          <span>Saved Addresses ({activeAddresses.length})</span>
+          <span>Saved Location ({activeAddresses.length})</span>
         </button>
         <button
           onClick={() => setActiveTab('favorites')}
@@ -269,13 +269,13 @@ export default function ProfilePage() {
       {activeTab === 'addresses' && (
         <div className="space-y-6">
           <div className="flex justify-between items-center">
-            <h3 className="font-bold text-sm text-black">Your Registered Addresses</h3>
+            <h3 className="font-bold text-sm text-black">Your Delivery Location</h3>
             <button
               onClick={() => setIsAddAddressOpen(true)}
               className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Location</span>
+              <span>{activeAddresses.length > 0 ? 'Change Location' : 'Select Location'}</span>
             </button>
           </div>
 
@@ -334,7 +334,7 @@ export default function ProfilePage() {
 
       {activeTab === 'favorites' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {MOCK_RESTAURANTS.slice(0, 2).map((r) => (
+          {(restaurants.length > 0 ? restaurants : MOCK_RESTAURANTS).slice(0, 2).map((r) => (
             <div
               key={r.id}
               className="bg-white rounded-2xl border border-noir-200 p-4 flex gap-4 items-center shadow-subtle"

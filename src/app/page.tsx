@@ -30,14 +30,16 @@ export default function HomePage() {
     return () => window.removeEventListener('popstate', handleUrlCategory);
   }, []);
 
-  // Flatten all campus food items
+  // Flatten all campus food items from active outlets
   const allFoodItems = useMemo(() => {
-    return restaurants.flatMap((r) =>
-      (r.items || []).map((item) => ({
-        item,
-        restaurant: { id: r.id, name: r.name, delivery_fee: r.delivery_fee },
-      }))
-    );
+    return restaurants
+      .filter((r) => r.is_active !== false)
+      .flatMap((r) =>
+        (r.items || []).map((item) => ({
+          item,
+          restaurant: { id: r.id, name: r.name, delivery_fee: r.delivery_fee },
+        }))
+      );
   }, [restaurants]);
 
   // Filter food items

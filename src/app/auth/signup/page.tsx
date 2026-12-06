@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/store/auth-context';
 import { validateAuthContact } from '@/lib/utils';
+import { supabase } from '@/lib/supabase/client';
 import { ArrowRight } from 'lucide-react';
 
 export default function SignupPage() {
@@ -40,6 +41,11 @@ export default function SignupPage() {
     const result = validateAuthContact(identifier);
     if (!result.valid) {
       setError(result.error);
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
       return;
     }
 
@@ -109,6 +115,24 @@ export default function SignupPage() {
         >
           <span>{loading ? 'Creating Membership...' : 'Create Account'}</span>
           <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={async () => {
+            if (!supabase) {
+              setError('Supabase is not configured.');
+              return;
+            }
+            const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+              provider: 'google',
+              options: { redirectTo: `${window.location.origin}/auth/callback` },
+            });
+            if (oauthErr) setError(oauthErr.message);
+          }}
+          className="w-full py-3 rounded-full border border-noir-300 dark:border-noir-700 text-xs font-semibold text-black dark:text-white hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors flex items-center justify-center gap-2"
+        >
+          <span>Continue with Google</span>
         </button>
 
         <p className="text-center text-xs text-noir-500 dark:text-noir-400 pt-2">

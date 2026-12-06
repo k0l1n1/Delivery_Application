@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
+import { useMenu } from '@/lib/store/menu-store';
 import FoodItemCard from '@/components/restaurant/FoodItemCard';
 import { formatCurrency } from '@/lib/utils';
 import {
@@ -19,8 +19,9 @@ import {
 export default function RestaurantDetailPage() {
   const params = useParams();
   const slug = params?.slug as string;
+  const { restaurants } = useMenu();
 
-  const restaurant = MOCK_RESTAURANTS.find((r) => r.slug === slug) || MOCK_RESTAURANTS[0];
+  const restaurant = restaurants.find((r) => r.slug === slug) || restaurants[0];
   const [activeMenuTab, setActiveMenuTab] = useState<string>('all');
   const [filterVegOnly, setFilterVegOnly] = useState<boolean>(false);
 
@@ -67,7 +68,7 @@ export default function RestaurantDetailPage() {
               Campus Approved
             </span>
             <span className="bg-white/20 backdrop-blur-md text-white text-[11px] font-mono px-2.5 py-0.5 rounded-full border border-white/20 flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3" /> Direct Room Delivery
+              <ShieldCheck className="w-3 h-3" /> Fast Campus Delivery
             </span>
             <span className="bg-white text-black text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
               <Star className="w-3 h-3 fill-black text-black" /> {restaurant.rating.toFixed(2)} ({restaurant.rating_count} students)

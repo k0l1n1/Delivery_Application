@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
@@ -28,6 +28,15 @@ export default function Navbar() {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [currentLocation, setCurrentLocation] = useState(siteSettings.deliveryLocations[0] || DELIVERY_LOCATIONS[0]);
   const [locationSelectorOpen, setLocationSelectorOpen] = useState(false);
+
+  useEffect(() => {
+    if (
+      siteSettings.deliveryLocations.length > 0 &&
+      !siteSettings.deliveryLocations.includes(currentLocation)
+    ) {
+      setCurrentLocation(siteSettings.deliveryLocations[0]);
+    }
+  }, [siteSettings.deliveryLocations, currentLocation]);
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-noir-200 dark:border-noir-800 transition-colors">

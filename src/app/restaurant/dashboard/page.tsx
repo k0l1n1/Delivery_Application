@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
+import { useMenu } from '@/lib/store/menu-store';
 import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
 import { FoodItem } from '@/types/database';
 import { formatCurrency } from '@/lib/utils';
@@ -18,9 +19,12 @@ import {
 export default function RestaurantOwnerDashboard() {
   const { user } = useAuth();
   const { orders, updateOrderStatus } = useOrders();
+  const { restaurants, addMenuItem, updateMenuItem, deleteMenuItem: removeMenuItem } = useMenu();
 
-  const [restaurant, setRestaurant] = useState(MOCK_RESTAURANTS[0]);
-  const [items, setItems] = useState<FoodItem[]>(restaurant.items || []);
+  const [selectedOutletId, setSelectedOutletId] = useState<string>('');
+  const restaurant =
+    restaurants.find((r) => r.id === selectedOutletId) || restaurants[0] || MOCK_RESTAURANTS[0];
+  const items = restaurant.items || [];
   const [activeTab, setActiveTab] = useState<'orders' | 'menu' | 'analytics'>('orders');
 
   const [isAddItemOpen, setIsAddItemOpen] = useState(false);
@@ -28,29 +32,31 @@ export default function RestaurantOwnerDashboard() {
   const [newItemPrice, setNewItemPrice] = useState('');
   const [newItemDesc, setNewItemDesc] = useState('');
   const [newItemVeg, setNewItemVeg] = useState(true);
-  const [newItemCategory, setNewItemCategory] = useState('Midnight Snacks');
+  const [newItemCategory, setNewItemCategory] = useState('Snacks');
 
-  const restaurantOrders = orders.filter((o) => o.restaurant_id === restaurant.id || true);
+  const restaurantOrders =
+    restaurants.length > 1
+      ? orders.filter((o) => o.restaurant_id === restaurant.id)
+      : orders;
 
   const toggleItemAvailability = (itemId: string) => {
-    setItems((prev) =>
-      prev.map((i) => (i.id === itemId ? { ...i, is_available: !i.is_available } : i))
-    );
+    const target = items.find((i) => i.id === itemId);
+    if (target) {
+      updateMenuItem(itemId, { is_available: !target.is_available });
+    }
   };
 
   const deleteMenuItem = (itemId: string) => {
-    setItems((prev) => prev.filter((i) => i.id !== itemId));
+    removeMenuItem(itemId);
   };
 
   const handleAddNewItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newItemName || !newItemPrice) return;
 
-    const created: FoodItem = {
-      id: `item-${Date.now()}`,
+    addMenuItem({
       restaurant_id: restaurant.id,
       name: newItemName,
-      slug: newItemName.toLowerCase().replace(/\s+/g, '-'),
       description: newItemDesc,
       price: Math.round(parseFloat(newItemPrice) * 100),
       image_url: 'https://images.unsplash.com/photo-1612927601601-6638404737ce?auto=format&fit=crop&w=600&q=80',
@@ -58,9 +64,8 @@ export default function RestaurantOwnerDashboard() {
       is_available: true,
       category_name: newItemCategory,
       preparation_time_minutes: 10,
-    };
+    });
 
-    setItems([created, ...items]);
     setIsAddItemOpen(false);
     setNewItemName('');
     setNewItemPrice('');
@@ -86,6 +91,19 @@ export default function RestaurantOwnerDashboard() {
           <p className="text-xs text-noir-500 font-mono">
             Kitchen Incharge: {user?.full_name || 'Kitchen Staff'}
           </p>
+          {restaurants.length > 1 && (
+            <select
+              value={restaurant.id}
+              onChange={(e) => setSelectedOutletId(e.target.value)}
+              className="mt-2 px-3 py-1.5 rounded-xl border border-noir-300 bg-white text-xs font-mono text-black"
+            >
+              {restaurants.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

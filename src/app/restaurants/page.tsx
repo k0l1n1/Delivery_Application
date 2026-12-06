@@ -2,24 +2,27 @@
 
 import React, { useState, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { MOCK_RESTAURANTS, MOCK_CATEGORIES } from '@/lib/data/mock-data';
+import { MOCK_CATEGORIES } from '@/lib/data/mock-data';
+import { useMenu } from '@/lib/store/menu-store';
 import RestaurantCard from '@/components/restaurant/RestaurantCard';
 import { Search, SlidersHorizontal, ArrowUpDown, X } from 'lucide-react';
 
 function RestaurantListingContent() {
   const searchParams = useSearchParams();
+  const { restaurants } = useMenu();
   const initialCategory = searchParams.get('category') || 'all';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
   const [selectedPrice, setSelectedPrice] = useState<string>('all');
   const [selectedRating, setSelectedRating] = useState<number>(0);
-  const [maxDeliveryTime, setMaxDeliveryTime] = useState<number>(35);
+  const [maxDeliveryTime, setMaxDeliveryTime] = useState<number>(60);
   const [sortBy, setSortBy] = useState<'popularity' | 'rating' | 'delivery_time'>('popularity');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const filteredRestaurants = useMemo(() => {
-    return MOCK_RESTAURANTS.filter((r) => {
+    return restaurants.filter((r) => {
+      if (r.is_active === false) return false;
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const matchesName = r.name.toLowerCase().includes(query);
@@ -56,14 +59,14 @@ function RestaurantListingContent() {
       if (sortBy === 'delivery_time') return a.delivery_time_min - b.delivery_time_min;
       return b.rating_count - a.rating_count;
     });
-  }, [searchQuery, selectedCategory, selectedPrice, selectedRating, maxDeliveryTime, sortBy]);
+  }, [restaurants, searchQuery, selectedCategory, selectedPrice, selectedRating, maxDeliveryTime, sortBy]);
 
   const resetFilters = () => {
     setSearchQuery('');
     setSelectedCategory('all');
     setSelectedPrice('all');
     setSelectedRating(0);
-    setMaxDeliveryTime(35);
+    setMaxDeliveryTime(60);
     setSortBy('popularity');
   };
 
@@ -71,7 +74,7 @@ function RestaurantListingContent() {
     selectedCategory !== 'all' ||
     selectedPrice !== 'all' ||
     selectedRating > 0 ||
-    maxDeliveryTime < 35 ||
+    maxDeliveryTime < 60 ||
     searchQuery.trim() !== '';
 
   return (
@@ -136,6 +139,51 @@ function RestaurantListingContent() {
             </button>
           </div>
         </div>
+
+        {/* Expandable Filter Panel */}
+        {isFilterOpen && (
+          <div className="p-4 rounded-2xl border border-noir-200 bg-noir-50 flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-mono uppercase text-noir-500">Min Rating:</span>
+              {[0, 4, 4.5].map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setSelectedRating(r)}
+                  className={`px-3 py-1 rounded-full font-mono text-xs ${
+                    selectedRating === r ? 'bg-black text-white' : 'bg-white border border-noir-200 text-noir-700'
+                  }`}
+                >
+                  {r === 0 ? 'Any' : `${r}+ ★`}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-mono uppercase text-noir-500">Price:</span>
+              {['all', '₹', '₹₹', '₹₹₹'].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setSelectedPrice(p)}
+                  className={`px-3 py-1 rounded-full font-mono text-xs ${
+                    selectedPrice === p ? 'bg-black text-white' : 'bg-white border border-noir-200 text-noir-700'
+                  }`}
+                >
+                  {p === 'all' ? 'All' : p}
+                </button>
+              ))}
+            </div>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="ml-auto text-xs font-mono text-red-600 hover:underline"
+              >
+                Reset All
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Category Pills Strip */}
@@ -167,7 +215,7 @@ function RestaurantListingContent() {
 
       {/* Results Header */}
       <div className="flex items-center justify-between text-xs font-mono text-noir-500 border-b border-noir-100 pb-3">
-        <span>{filteredRestaurants.length} Campus Food Point(s) delivering to rooms</span>
+        <span>{filteredRestaurants.length} Campus Food Point(s) delivering on campus</span>
         {hasActiveFilters && <span>Filtered Results</span>}
       </div>
 

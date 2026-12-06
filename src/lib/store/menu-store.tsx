@@ -95,16 +95,29 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     if (isSupabaseConfigured && supabase) {
       (async () => {
         try {
-          const [{ data: restData }, { data: itemData }, { data: couponData }] = await Promise.all([
+          const [{ data: restData }, { data: itemData }, { data: catData }, { data: couponData }] = await Promise.all([
             supabase.from('restaurants').select('*').order('created_at', { ascending: true }),
             supabase.from('food_items').select('*').order('created_at', { ascending: false }),
+            supabase.from('food_categories').select('id, name'),
             supabase.from('coupons').select('*').order('created_at', { ascending: false }),
           ]);
+
+          const catMap = new Map<string, string>(
+            (catData || []).map((c: { id: string; name: string }) => [c.id, c.name])
+          );
 
           if (restData && restData.length > 0) {
             const hydrated: Restaurant[] = restData.map((r: Restaurant) => ({
               ...r,
-              items: (itemData || []).filter((item: FoodItem) => item.restaurant_id === r.id),
+              items: (itemData || [])
+                .filter((item: FoodItem) => item.restaurant_id === r.id)
+                .map((item: FoodItem) => ({
+                  ...item,
+                  category_name:
+                    item.category_name ||
+                    (item.category_id ? catMap.get(item.category_id) : undefined) ||
+                    (item.is_popular ? 'Combo' : item.is_veg ? 'Veg' : 'Non Veg'),
+                })),
             }));
             setRestaurants(hydrated);
             localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(hydrated));

@@ -8,7 +8,70 @@ function getAdminClient() {
   return createClient(url, serviceKey);
 }
 
-const ALLOWED_TABLES = new Set(['food_items', 'coupons', 'restaurants']);
+const ALLOWED_COLUMNS: Record<string, string[]> = {
+  food_items: [
+    'restaurant_id',
+    'category_id',
+    'name',
+    'slug',
+    'description',
+    'price',
+    'compare_at_price',
+    'image_url',
+    'is_veg',
+    'is_available',
+    'is_popular',
+    'spice_level',
+    'preparation_time_minutes',
+  ],
+  coupons: [
+    'code',
+    'description',
+    'discount_type',
+    'discount_value',
+    'min_order_amount',
+    'max_discount_amount',
+    'valid_from',
+    'valid_until',
+    'usage_limit',
+    'usage_count',
+    'is_active',
+  ],
+  restaurants: [
+    'name',
+    'slug',
+    'description',
+    'cover_image',
+    'logo_image',
+    'rating',
+    'rating_count',
+    'delivery_time_min',
+    'delivery_time_max',
+    'delivery_fee',
+    'minimum_order',
+    'price_range',
+    'address',
+    'city',
+    'latitude',
+    'longitude',
+    'is_active',
+    'is_verified',
+    'opening_time',
+    'closing_time',
+    'cuisines',
+  ],
+};
+
+function sanitizePayload(table: string, raw: Record<string, unknown> = {}) {
+  const allowed = new Set(ALLOWED_COLUMNS[table] || []);
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (allowed.has(k) && v !== undefined) {
+      clean[k] = v;
+    }
+  }
+  return clean;
+}
 
 export async function POST(req: NextRequest) {
   const supabase = getAdminClient();
@@ -18,21 +81,64 @@ export async function POST(req: NextRequest) {
 
   try {
     const { table, action, id, payload } = await req.json();
-    if (!ALLOWED_TABLES.has(table)) {
+    if (!ALLOWED_COLUMNS[table]) {
       return NextResponse.json({ error: 'Invalid table' }, { status: 400 });
     }
 
+    const rawPayload = (payload || {}) as Record<string, unknown>;
+    const cleanPayload = sanitizePayload(table, rawPayload);
+
+    // Resolve category_name -> category_id for food_items
+    if (table === 'food_items' && typeof rawPayload.category_name === 'string' && rawPayload.category_name.trim()) {
+      const catName = rawPayload.category_name.trim();
+      const catSlug = catName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      const { data: existingCat } = await supabase
+        .from('food_categories')
+        .select('id')
+        .eq('slug', catSlug)
+        .maybeSingle();
+
+      if (existingCat?.id) {
+        cleanPayload.category_id = existingCat.id;
+      } else {
+        const { data: newCat } = await supabase
+          .from('food_categories')
+          .insert({ name: catName, slug: catSlug, is_active: true })
+          .select('id')
+          .maybeSingle();
+        if (newCat?.id) {
+          cleanPayload.category_id = newCat.id;
+        }
+      }
+    }
+
+    // Ensure coupons.description is non-null on insert
+    if (table === 'coupons' && action === 'insert' && !cleanPayload.description) {
+      cleanPayload.description = `${cleanPayload.code || 'Promo'} discount`;
+    }
+
     if (action === 'insert') {
-      const { data, error } = await supabase.from(table).insert(payload).select().single();
+      const { data, error } = await supabase.from(table).insert(cleanPayload).select().single();
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({ data });
+      return NextResponse.json({
+        data: rawPayload.category_name
+          ? { ...data, category_name: rawPayload.category_name }
+          : data,
+      });
     }
 
     if (action === 'update') {
       if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
-      const { data, error } = await supabase.from(table).update(payload).eq('id', id).select().single();
+      if (Object.keys(cleanPayload).length === 0) {
+        return NextResponse.json({ data: rawPayload });
+      }
+      const { data, error } = await supabase.from(table).update(cleanPayload).eq('id', id).select().single();
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({ data });
+      return NextResponse.json({
+        data: rawPayload.category_name
+          ? { ...data, category_name: rawPayload.category_name }
+          : data,
+      });
     }
 
     if (action === 'delete') {
