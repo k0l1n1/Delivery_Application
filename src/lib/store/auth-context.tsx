@@ -129,9 +129,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       name?.trim() ||
       (cleanEmail
         ? cleanEmail
-            .split('@')[0]
-            .replace(/[._]/g, ' ')
-            .replace(/\b\w/g, (c) => c.toUpperCase())
+          .split('@')[0]
+          .replace(/[._]/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase())
         : 'Customer');
 
     const loggedInUser: Profile = {
@@ -381,11 +381,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[110] pointer-events-none animate-in fade-in slide-in-from-top-3 duration-200">
           <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 shadow-lg">
             <span
-              className={`w-2 h-2 rounded-full ${
-                authTransition.type === 'signin'
+              className={`w-2 h-2 rounded-full ${authTransition.type === 'signin'
                   ? 'bg-emerald-500'
                   : 'bg-zinc-400 dark:bg-zinc-500'
-              }`}
+                }`}
             />
             <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
               {authTransition.type === 'signin'

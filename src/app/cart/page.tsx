@@ -167,6 +167,23 @@ export default function CartPage() {
             ))}
           </div>
 
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#121215] border border-noir-200 dark:border-noir-800 flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold text-black dark:text-white">
+                Forgot something?
+              </p>
+              <p className="text-[11px] text-noir-500 dark:text-noir-400">
+                Go back to the main menu to add more dishes or drinks.
+              </p>
+            </div>
+            <Link
+              href="/"
+              className="px-4 py-2 rounded-full border border-noir-300 dark:border-noir-700 text-xs font-semibold text-black dark:text-white hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors whitespace-nowrap"
+            >
+              + Add More Items
+            </Link>
+          </div>
+
           <div className="p-4 rounded-2xl bg-noir-50 dark:bg-noir-900 border border-noir-200 dark:border-noir-800 text-xs text-noir-600 dark:text-noir-300 flex items-center gap-2">
             <Building2 className="w-4 h-4 text-black dark:text-white flex-shrink-0" />
             <span>
