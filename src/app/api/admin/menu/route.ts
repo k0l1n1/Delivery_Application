@@ -20,6 +20,7 @@ const ALLOWED_COLUMNS: Record<string, string[]> = {
     'image_url',
     'is_veg',
     'is_available',
+    'stock_count',
     'is_popular',
     'spice_level',
     'preparation_time_minutes',
@@ -118,7 +119,13 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'insert') {
-      const { data, error } = await supabase.from(table).insert(cleanPayload).select().single();
+      let { data, error } = await supabase.from(table).insert(cleanPayload).select().single();
+      if (error && error.message?.includes('stock_count')) {
+        const { stock_count: _sc, ...fallbackPayload } = cleanPayload;
+        const retry = await supabase.from(table).insert(fallbackPayload).select().single();
+        data = retry.data;
+        error = retry.error;
+      }
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({
         data: rawPayload.category_name
@@ -132,7 +139,17 @@ export async function POST(req: NextRequest) {
       if (Object.keys(cleanPayload).length === 0) {
         return NextResponse.json({ data: rawPayload });
       }
-      const { data, error } = await supabase.from(table).update(cleanPayload).eq('id', id).select().single();
+      let { data, error } = await supabase.from(table).update(cleanPayload).eq('id', id).select().single();
+      if (error && error.message?.includes('stock_count')) {
+        const { stock_count: _sc, ...fallbackPayload } = cleanPayload;
+        if (Object.keys(fallbackPayload).length > 0) {
+          const retry = await supabase.from(table).update(fallbackPayload).eq('id', id).select().single();
+          data = retry.data;
+          error = retry.error;
+        } else {
+          return NextResponse.json({ data: rawPayload });
+        }
+      }
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({
         data: rawPayload.category_name

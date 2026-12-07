@@ -259,7 +259,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       qtyMap.set(oi.food_item_id, (qtyMap.get(oi.food_item_id) || 0) + oi.quantity);
     }
 
-    const becameSoldOut: string[] = [];
+    const stockUpdates: { id: string; stock_count: number; is_available: boolean }[] = [];
     const updated = restaurants.map((r) => ({
       ...r,
       items: (r.items || []).map((item) => {
@@ -269,16 +269,14 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         }
         const nextCount = Math.max(0, item.stock_count - dec);
         const nextAvailable = nextCount > 0 ? item.is_available : false;
-        if (nextCount === 0 && item.is_available !== false) {
-          becameSoldOut.push(item.id);
-        }
+        stockUpdates.push({ id: item.id, stock_count: nextCount, is_available: nextAvailable });
         return { ...item, stock_count: nextCount, is_available: nextAvailable };
       }),
     }));
 
     persistRestaurants(updated);
-    becameSoldOut.forEach((id) => {
-      syncAdminDb('food_items', 'update', id, { is_available: false });
+    stockUpdates.forEach(({ id, stock_count, is_available }) => {
+      syncAdminDb('food_items', 'update', id, { stock_count, is_available });
     });
   };
 
