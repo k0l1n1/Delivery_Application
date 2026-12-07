@@ -155,16 +155,15 @@ export async function POST(req: NextRequest) {
 
       const { data: profileRow } = await supabase
         .from('profiles')
-        .select('email')
+        .select('email, full_name')
         .eq('id', id)
         .maybeSingle();
 
-      // Preserve orders for Admin Order Tracking by reassigning to an archived placeholder profile
+      // Preserve orders for Admin Order Tracking by saving customer_name and reassigning to an archived placeholder profile
       const { data: existingOrders } = await supabase
         .from('orders')
-        .select('id')
-        .eq('user_id', id)
-        .limit(1);
+        .select('id, delivery_address_snapshot')
+        .eq('user_id', id);
 
       if (existingOrders && existingOrders.length > 0) {
         const archivedEmail = 'deleted-user@milletcafe.local';
@@ -188,10 +187,17 @@ export async function POST(req: NextRequest) {
         }
 
         if (archivedProfile?.id) {
-          await supabase
-            .from('orders')
-            .update({ user_id: archivedProfile.id })
-            .eq('user_id', id);
+          for (const ord of existingOrders) {
+            const snap = (ord.delivery_address_snapshot || {}) as Record<string, unknown>;
+            const savedName = (snap.customer_name as string) || profileRow?.full_name || 'Customer';
+            await supabase
+              .from('orders')
+              .update({
+                user_id: archivedProfile.id,
+                delivery_address_snapshot: { ...snap, customer_name: savedName },
+              })
+              .eq('id', ord.id);
+          }
         }
       }
 
