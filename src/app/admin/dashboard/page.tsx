@@ -85,6 +85,7 @@ export default function AdminDashboard() {
   const [itemRestaurantId, setItemRestaurantId] = useState('');
   const [itemPrice, setItemPrice] = useState('');
   const [itemComparePrice, setItemComparePrice] = useState('');
+  const [itemStockCount, setItemStockCount] = useState('');
   const [itemImageUrl, setItemImageUrl] = useState('');
 
   // Add / Edit Coupon modal state
@@ -144,6 +145,7 @@ export default function AdminDashboard() {
     setItemRestaurantId(mainOutlet?.id || 'millet-main');
     setItemPrice('');
     setItemComparePrice('');
+    setItemStockCount('');
     setItemImageUrl('');
     setIsAddMenuOpen(true);
   };
@@ -159,6 +161,7 @@ export default function AdminDashboard() {
     setItemRestaurantId(item.restaurant_id || mainOutlet?.id || 'millet-main');
     setItemPrice(String(Math.round(item.price / 100)));
     setItemComparePrice(item.compare_at_price ? String(Math.round(item.compare_at_price / 100)) : '');
+    setItemStockCount(item.stock_count !== undefined && item.stock_count !== null ? String(item.stock_count) : '');
     setItemImageUrl(item.image_url || '');
     setIsAddMenuOpen(true);
   };
@@ -169,12 +172,15 @@ export default function AdminDashboard() {
 
     const pricePaise = Math.round(parseFloat(itemPrice) * 100);
     const comparePaise = itemComparePrice ? Math.round(parseFloat(itemComparePrice) * 100) : undefined;
+    const parsedStock = itemStockCount.trim() !== '' ? Math.max(0, parseInt(itemStockCount, 10)) : null;
     const payload = {
       name: itemName.trim(),
       description: itemDesc.trim() || 'Freshly prepared wholesome millet dish.',
       category_name: itemCategory,
       price: pricePaise,
       compare_at_price: comparePaise && comparePaise > pricePaise ? comparePaise : undefined,
+      stock_count: parsedStock,
+      is_available: parsedStock === 0 ? false : true,
       is_veg: itemCategory === 'Non Veg' ? false : itemIsVeg,
       is_popular: itemCategory === 'Combo',
       image_url:
@@ -187,7 +193,6 @@ export default function AdminDashboard() {
     } else {
       addMenuItem({
         restaurant_id: itemRestaurantId || mainOutlet?.id || 'millet-main',
-        is_available: true,
         ...payload,
       });
     }
@@ -198,6 +203,7 @@ export default function AdminDashboard() {
     setItemDesc('');
     setItemPrice('');
     setItemComparePrice('');
+    setItemStockCount('');
     setItemImageUrl('');
   };
 
@@ -549,9 +555,16 @@ export default function AdminDashboard() {
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-noir-100 border border-noir-200 text-noir-700">
-                          {item.category_name || 'Menu'}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-noir-100 border border-noir-200 text-noir-700">
+                            {item.category_name || 'Menu'}
+                          </span>
+                          {item.stock_count !== undefined && item.stock_count !== null && (
+                            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-noir-100 border border-noir-200 text-noir-700">
+                              {item.stock_count} left
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => updateMenuItem(item.id, { is_available: !item.is_available })}
@@ -1160,6 +1173,18 @@ export default function AdminDashboard() {
               </div>
 
               <div>
+                <label className="text-xs font-mono uppercase text-noir-500">Item Count / Stock (Optional)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={itemStockCount}
+                  onChange={(e) => setItemStockCount(e.target.value)}
+                  placeholder="Leave empty for unlimited"
+                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                />
+              </div>
+
+              <div>
                 <label className="text-xs font-mono uppercase text-noir-500">Description</label>
                 <textarea
                   rows={2}
@@ -1258,6 +1283,18 @@ export default function AdminDashboard() {
                   value={newMinOrder}
                   onChange={(e) => setNewMinOrder(e.target.value)}
                   placeholder="100"
+                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-mono uppercase text-noir-500">Item Count / Stock (Optional)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={itemStockCount}
+                  onChange={(e) => setItemStockCount(e.target.value)}
+                  placeholder="Leave empty for unlimited"
                   className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
                 />
               </div>

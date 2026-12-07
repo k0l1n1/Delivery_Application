@@ -68,6 +68,7 @@ export interface FoodItem {
   image_url: string;
   is_veg: boolean;
   is_available: boolean;
+  stock_count?: number | null;
   is_popular?: boolean;
   spice_level?: number;
   preparation_time_minutes?: number;

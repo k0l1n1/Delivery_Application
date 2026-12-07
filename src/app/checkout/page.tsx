@@ -42,6 +42,7 @@ export default function CheckoutPage() {
   const { addresses, setSingleAddress, user, isLoading: authLoading } = useAuth();
   const { createOrder } = useOrders();
   const { siteSettings } = useMenu();
+  const { decrementStock } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
 
   const [customerName, setCustomerName] = useState(user?.full_name || '');
@@ -302,6 +303,13 @@ export default function CheckoutPage() {
         selected_customizations: item.selected_customizations,
       })),
     });
+
+    decrementStock(
+      items.map((item) => ({
+        food_item_id: item.food_item_id,
+        quantity: item.quantity,
+      }))
+    );
 
     clearCart();
     router.push(`/orders/${order.id}`);

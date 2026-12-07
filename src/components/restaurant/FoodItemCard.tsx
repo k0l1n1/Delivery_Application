@@ -58,11 +58,15 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
                 <span className={`w-1.5 h-1.5 rounded-full ${item.is_veg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
               </span>
 
-              {item.is_available === false && (
+              {item.is_available === false || (item.stock_count !== undefined && item.stock_count !== null && item.stock_count <= 0) ? (
                 <span className="text-[10px] font-mono uppercase tracking-wider bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 px-2 py-0.5 rounded-full font-semibold">
                   Sold Out
                 </span>
-              )}
+              ) : item.stock_count !== undefined && item.stock_count !== null ? (
+                <span className="text-[10px] font-mono uppercase tracking-wider bg-noir-100 dark:bg-noir-800 text-noir-700 dark:text-noir-300 border border-noir-200 dark:border-noir-700 px-2 py-0.5 rounded-full font-semibold">
+                  {item.stock_count} left
+                </span>
+              ) : null}
 
               {item.is_popular && item.is_available !== false && (
                 <span className="text-[10px] font-mono uppercase tracking-wider bg-black text-white dark:bg-white dark:text-black px-2 py-0.5 rounded-full">
@@ -107,16 +111,16 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
           <div className="absolute bottom-2 right-2">
             <button
               onClick={handleAddClick}
-              disabled={item.is_available === false}
+              disabled={item.is_available === false || (item.stock_count !== undefined && item.stock_count !== null && item.stock_count <= 0)}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 shadow-md transition-all ${
-                item.is_available === false
+                item.is_available === false || (item.stock_count !== undefined && item.stock_count !== null && item.stock_count <= 0)
                   ? 'bg-noir-200 dark:bg-noir-800 text-noir-500 dark:text-noir-400 cursor-not-allowed'
                   : justAdded
                   ? 'bg-emerald-600 text-white'
                   : 'bg-black text-white dark:bg-white dark:text-black hover:bg-noir-800 dark:hover:bg-noir-200 hover:scale-105'
               }`}
             >
-              {item.is_available === false ? (
+              {item.is_available === false || (item.stock_count !== undefined && item.stock_count !== null && item.stock_count <= 0) ? (
                 <span>Sold Out</span>
               ) : justAdded ? (
                 <>

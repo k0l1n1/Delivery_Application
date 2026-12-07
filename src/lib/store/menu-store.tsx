@@ -29,6 +29,7 @@ interface MenuContextType {
   addMenuItem: (item: Omit<FoodItem, 'id' | 'slug'> & { restaurant_id?: string }) => void;
   updateMenuItem: (id: string, updates: Partial<FoodItem>) => void;
   deleteMenuItem: (id: string) => void;
+  decrementStock: (orderedItems: { food_item_id: string; quantity: number }[]) => void;
   updateOutlet: (id: string, updates: Partial<Restaurant>) => void;
   addOutlet: (outlet: {
     name: string;
@@ -107,17 +108,41 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
           );
 
           if (restData && restData.length > 0) {
+            const stockMap = new Map<string, number | null | undefined>();
+            try {
+              const cachedRaw = localStorage.getItem(RESTAURANTS_STORAGE_KEY);
+              if (cachedRaw) {
+                const cachedList = JSON.parse(cachedRaw) as Restaurant[];
+                cachedList.forEach((cr) =>
+                  (cr.items || []).forEach((ci) => {
+                    if (ci.stock_count !== undefined) stockMap.set(ci.id, ci.stock_count);
+                  })
+                );
+              }
+            } catch {
+              // ignore
+            }
+
             const hydrated: Restaurant[] = restData.map((r: Restaurant) => ({
               ...r,
               items: (itemData || [])
                 .filter((item: FoodItem) => item.restaurant_id === r.id)
-                .map((item: FoodItem) => ({
-                  ...item,
-                  category_name:
-                    item.category_name ||
-                    (item.category_id ? catMap.get(item.category_id) : undefined) ||
-                    (item.is_popular ? 'Combo' : item.is_veg ? 'Veg' : 'Non Veg'),
-                })),
+                .map((item: FoodItem) => {
+                  const stockCount =
+                    item.stock_count !== undefined ? item.stock_count : stockMap.get(item.id);
+                  return {
+                    ...item,
+                    stock_count: stockCount,
+                    is_available:
+                      stockCount !== undefined && stockCount !== null && stockCount <= 0
+                        ? false
+                        : item.is_available,
+                    category_name:
+                      item.category_name ||
+                      (item.category_id ? catMap.get(item.category_id) : undefined) ||
+                      (item.is_popular ? 'Combo' : item.is_veg ? 'Veg' : 'Non Veg'),
+                  };
+                }),
             }));
             setRestaurants(hydrated);
             localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(hydrated));
@@ -226,6 +251,35 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     persistRestaurants(updated);
 
     syncAdminDb('food_items', 'delete', id);
+  };
+
+  const decrementStock = (orderedItems: { food_item_id: string; quantity: number }[]) => {
+    const qtyMap = new Map<string, number>();
+    for (const oi of orderedItems) {
+      qtyMap.set(oi.food_item_id, (qtyMap.get(oi.food_item_id) || 0) + oi.quantity);
+    }
+
+    const becameSoldOut: string[] = [];
+    const updated = restaurants.map((r) => ({
+      ...r,
+      items: (r.items || []).map((item) => {
+        const dec = qtyMap.get(item.id);
+        if (!dec || item.stock_count === undefined || item.stock_count === null) {
+          return item;
+        }
+        const nextCount = Math.max(0, item.stock_count - dec);
+        const nextAvailable = nextCount > 0 ? item.is_available : false;
+        if (nextCount === 0 && item.is_available !== false) {
+          becameSoldOut.push(item.id);
+        }
+        return { ...item, stock_count: nextCount, is_available: nextAvailable };
+      }),
+    }));
+
+    persistRestaurants(updated);
+    becameSoldOut.forEach((id) => {
+      syncAdminDb('food_items', 'update', id, { is_available: false });
+    });
   };
 
   const updateOutlet = (id: string, updates: Partial<Restaurant>) => {
@@ -359,6 +413,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         addMenuItem,
         updateMenuItem,
         deleteMenuItem,
+        decrementStock,
         updateOutlet,
         addOutlet,
         deleteOutlet,
