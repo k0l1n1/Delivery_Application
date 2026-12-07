@@ -596,7 +596,7 @@ export default function AdminDashboard() {
                       <p className="text-xs text-noir-500 line-clamp-2">{item.description}</p>
                     </div>
 
-                    <div className="pt-2 border-t border-noir-100 flex items-center justify-between">
+                    <div className="pt-2 border-t border-noir-100 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-sm text-black">{formatCurrency(item.price)}</span>
                         {item.compare_at_price && item.compare_at_price > item.price && (
@@ -605,9 +605,63 @@ export default function AdminDashboard() {
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] font-mono text-noir-400">
-                        {item.is_veg ? 'VEG' : 'NON-VEG'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center rounded-full border border-noir-200 bg-noir-50 px-1.5 py-0.5 text-[10px] font-mono">
+                          <button
+                            type="button"
+                            title="Decrease stock count"
+                            onClick={() => {
+                              const current = item.stock_count ?? 1;
+                              const next = Math.max(0, current - 1);
+                              updateMenuItem(item.id, {
+                                stock_count: next,
+                                is_available: next > 0,
+                              });
+                            }}
+                            className="px-1.5 text-noir-600 hover:text-black"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min="0"
+                            aria-label={`Stock count for ${item.name}`}
+                            placeholder="∞"
+                            value={item.stock_count ?? ''}
+                            onChange={(e) => {
+                              const raw = e.target.value.trim();
+                              if (raw === '') {
+                                updateMenuItem(item.id, { stock_count: null, is_available: true });
+                              } else {
+                                const next = Math.max(0, parseInt(raw, 10) || 0);
+                                updateMenuItem(item.id, {
+                                  stock_count: next,
+                                  is_available: next > 0,
+                                });
+                              }
+                            }}
+                            className="w-9 bg-transparent text-center text-[10px] font-mono text-black focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
+                          <button
+                            type="button"
+                            title="Increase stock count"
+                            onClick={() => {
+                              const current = item.stock_count ?? 0;
+                              const next = current + 1;
+                              updateMenuItem(item.id, {
+                                stock_count: next,
+                                is_available: true,
+                              });
+                            }}
+                            className="px-1.5 text-noir-600 hover:text-black"
+                          >
+                            +
+                          </button>
+                        </div>
+                        <span className="text-[10px] font-mono text-noir-400">
+                          {item.is_veg ? 'VEG' : 'NON-VEG'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 ))}
