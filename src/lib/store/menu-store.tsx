@@ -96,10 +96,11 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     if (isSupabaseConfigured && supabase) {
       (async () => {
         try {
-          const [{ data: restData }, { data: itemData }, { data: catData }, { data: couponData }] = await Promise.all([
+          const [{ data: restData }, { data: itemData }, { data: catData }, { data: stockCustData }, { data: couponData }] = await Promise.all([
             supabase.from('restaurants').select('*').order('created_at', { ascending: true }),
             supabase.from('food_items').select('*').order('created_at', { ascending: false }),
             supabase.from('food_categories').select('id, name'),
+            supabase.from('food_customizations').select('food_item_id, options').eq('name', '__stock__'),
             supabase.from('coupons').select('*').order('created_at', { ascending: false }),
           ]);
 
@@ -122,6 +123,10 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
             } catch {
               // ignore
             }
+            (stockCustData || []).forEach((sc: { food_item_id: string; options?: { stock_count?: number }[] }) => {
+              const val = sc.options?.[0]?.stock_count;
+              if (val !== undefined) stockMap.set(sc.food_item_id, val);
+            });
 
             const hydrated: Restaurant[] = restData.map((r: Restaurant) => ({
               ...r,

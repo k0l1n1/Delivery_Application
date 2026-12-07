@@ -147,7 +147,20 @@ export async function POST(req: NextRequest) {
           data = retry.data;
           error = retry.error;
         } else {
-          return NextResponse.json({ data: rawPayload });
+          const existing = await supabase.from(table).select('*').eq('id', id).single();
+          data = existing.data;
+          error = existing.error;
+        }
+        // Persist stock_count in food_customizations fallback table so all browsers/devices see it
+        if (!error && table === 'food_items' && rawPayload.stock_count !== undefined) {
+          await supabase.from('food_customizations').delete().eq('food_item_id', id).eq('name', '__stock__');
+          if (rawPayload.stock_count !== null) {
+            await supabase.from('food_customizations').insert({
+              food_item_id: id,
+              name: '__stock__',
+              options: [{ stock_count: rawPayload.stock_count }],
+            });
+          }
         }
       }
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
