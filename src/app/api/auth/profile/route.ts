@@ -159,12 +159,47 @@ export async function POST(req: NextRequest) {
         .eq('id', id)
         .maybeSingle();
 
-      // Remove dependent rows blocked by ON DELETE RESTRICT (e.g. orders)
+      // Preserve orders for Admin Order Tracking by reassigning to an archived placeholder profile
+      const { data: existingOrders } = await supabase
+        .from('orders')
+        .select('id')
+        .eq('user_id', id)
+        .limit(1);
+
+      if (existingOrders && existingOrders.length > 0) {
+        const archivedEmail = 'deleted-user@milletcafe.local';
+        let { data: archivedProfile } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('email', archivedEmail)
+          .maybeSingle();
+
+        if (!archivedProfile) {
+          const { data: createdArchived } = await supabase
+            .from('profiles')
+            .insert({
+              email: archivedEmail,
+              full_name: 'Deleted Account',
+              role: 'customer',
+            })
+            .select('id')
+            .maybeSingle();
+          archivedProfile = createdArchived;
+        }
+
+        if (archivedProfile?.id) {
+          await supabase
+            .from('orders')
+            .update({ user_id: archivedProfile.id })
+            .eq('user_id', id);
+        }
+      }
+
+      // Remove user-specific private rows
       await supabase.from('favorites').delete().eq('user_id', id);
       await supabase.from('reviews').delete().eq('user_id', id);
       await supabase.from('addresses').delete().eq('user_id', id);
       await supabase.from('carts').delete().eq('user_id', id);
-      await supabase.from('orders').delete().eq('user_id', id);
 
       const { error: delProfileErr } = await supabase.from('profiles').delete().eq('id', id);
       if (delProfileErr) {

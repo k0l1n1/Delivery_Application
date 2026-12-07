@@ -26,11 +26,16 @@ export async function GET() {
       return NextResponse.json({ orders: [] });
     }
 
-    const mapped = (ordersData || []).map((o: Record<string, unknown>) => ({
-      ...o,
-      delivery_address: o.delivery_address_snapshot,
-      items: o.order_items || [],
-    }));
+    const mapped = (ordersData || []).map((o: Record<string, unknown>) => {
+      const snap = (o.delivery_address_snapshot || {}) as Record<string, unknown>;
+      return {
+        ...o,
+        delivery_address: snap,
+        customer_name: (o.customer_name as string) || (snap.customer_name as string) || (snap.full_name as string) || 'Customer',
+        customer_phone: (o.customer_phone as string) || (snap.customer_phone as string) || (snap.phone as string) || '',
+        items: o.order_items || [],
+      };
+    });
 
     return NextResponse.json({ orders: mapped });
   } catch {
@@ -54,13 +59,19 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ skipped: true });
       }
 
+      const snapshot = {
+        ...(order.delivery_address || {}),
+        customer_name: order.customer_name || '',
+        customer_phone: order.customer_phone || '',
+      };
+
       const { data: insertedOrder, error: orderErr } = await supabase
         .from('orders')
         .insert({
           order_number: order.order_number,
           user_id: order.user_id,
           restaurant_id: order.restaurant_id,
-          delivery_address_snapshot: order.delivery_address || {},
+          delivery_address_snapshot: snapshot,
           status: order.status || 'placed',
           subtotal_amount: order.subtotal_amount || 0,
           delivery_fee: order.delivery_fee || 0,
