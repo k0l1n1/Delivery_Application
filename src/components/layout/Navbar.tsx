@@ -6,7 +6,6 @@ import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { useTheme } from '@/lib/store/theme-context';
 import { useMenu } from '@/lib/store/menu-store';
-import { DELIVERY_LOCATIONS } from '@/lib/data/mock-data';
 import {
   ShoppingBag,
   Building2,
@@ -26,17 +25,6 @@ export default function Navbar() {
   const { theme, toggleTheme } = useTheme();
   const { siteSettings } = useMenu();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-  const [currentLocation, setCurrentLocation] = useState(siteSettings.deliveryLocations[0] || DELIVERY_LOCATIONS[0]);
-  const [locationSelectorOpen, setLocationSelectorOpen] = useState(false);
-
-  useEffect(() => {
-    if (
-      siteSettings.deliveryLocations.length > 0 &&
-      !siteSettings.deliveryLocations.includes(currentLocation)
-    ) {
-      setCurrentLocation(siteSettings.deliveryLocations[0]);
-    }
-  }, [siteSettings.deliveryLocations, currentLocation]);
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-noir-200 dark:border-noir-800 transition-colors">
@@ -49,48 +37,6 @@ export default function Navbar() {
                 {siteSettings.brandName}
               </span>
             </Link>
-
-            {/* Delivery Location Selector (hidden for admin) */}
-            {user?.role !== 'admin' && (
-              <div className="relative">
-                <button
-                  onClick={() => setLocationSelectorOpen(!locationSelectorOpen)}
-                  className="flex items-center gap-2 px-3.5 py-1.5 text-xs text-noir-700 dark:text-noir-300 bg-noir-100/80 hover:bg-noir-200/80 dark:bg-[#141414] dark:hover:bg-[#1a1a1a] rounded-full border border-noir-200 dark:border-noir-800 transition-all"
-                >
-                  <Building2 className="w-3.5 h-3.5 text-black dark:text-white flex-shrink-0" />
-                  <span className="font-medium text-black dark:text-white truncate max-w-[140px] sm:max-w-[220px]">
-                    {currentLocation}
-                  </span>
-                  <ChevronDown className="w-3 h-3 text-noir-500 flex-shrink-0" />
-                </button>
-
-                {locationSelectorOpen && (
-                  <div className="absolute left-0 mt-2 w-72 bg-white dark:bg-noir-900 border border-noir-200 dark:border-noir-800 rounded-2xl shadow-premium p-2 z-50">
-                    <p className="text-[10px] font-mono text-noir-400 dark:text-noir-500 uppercase tracking-wider px-2 py-1">
-                      Select Delivery Location
-                    </p>
-                    <div className="max-h-60 overflow-y-auto space-y-1">
-                      {siteSettings.deliveryLocations.map((loc) => (
-                        <button
-                          key={loc}
-                          onClick={() => {
-                            setCurrentLocation(loc);
-                            setLocationSelectorOpen(false);
-                          }}
-                          className={`w-full text-left px-3 py-2 text-xs rounded-xl transition-colors flex items-center justify-between ${currentLocation === loc
-                              ? 'bg-black text-white dark:bg-white dark:text-black font-medium'
-                              : 'text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800'
-                            }`}
-                        >
-                          <span className="truncate">{loc}</span>
-                          {currentLocation === loc && <span className="text-[9px] uppercase font-mono">Selected</span>}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {/* 3. Cart Option, 4. Theme Toggle, & 5. Account Option */}
