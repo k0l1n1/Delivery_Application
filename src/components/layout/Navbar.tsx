@@ -29,18 +29,40 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-noir-200 dark:border-noir-800 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
-          {/* 1. Name & 2. Location that you choose */}
-          <div className="flex items-center gap-4 sm:gap-6">
+        <div className="grid grid-cols-3 items-center h-20">
+          {/* Left: Minimal Navigation Links (Menu, Location, About) */}
+          <nav className="flex items-center gap-5 sm:gap-7">
+            <Link
+              href="/"
+              className="text-xs sm:text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
+            >
+              Menu
+            </Link>
+            <Link
+              href="/restaurants"
+              className="text-xs sm:text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
+            >
+              Location
+            </Link>
+            <Link
+              href="/#about"
+              className="text-xs sm:text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
+            >
+              About
+            </Link>
+          </nav>
+
+          {/* Center: Brand Wordmark */}
+          <div className="flex justify-center">
             <Link href="/" className="flex items-center gap-2 group flex-shrink-0">
-              <span className="font-mono text-xl sm:text-2xl font-black tracking-widest text-black dark:text-white transition-colors">
+              <span className="font-mono text-lg sm:text-2xl font-black tracking-widest text-black dark:text-white transition-colors whitespace-nowrap">
                 {siteSettings.brandName}
               </span>
             </Link>
           </div>
 
-          {/* 3. Cart Option, 4. Theme Toggle, & 5. Account Option */}
-          <div className="flex items-center gap-2.5 sm:gap-3.5">
+          {/* Right: Cart, Theme Toggle & Account */}
+          <div className="flex items-center justify-end gap-2.5 sm:gap-3.5">
             {/* Theme Toggle (Dark / Light Mode) */}
             <button
               onClick={toggleTheme}

@@ -8,7 +8,10 @@ import { useMenu } from '@/lib/store/menu-store';
 export default function Footer() {
   const { siteSettings } = useMenu();
   return (
-    <footer className="bg-noir-50 dark:bg-black text-black dark:text-white border-t border-noir-200 dark:border-noir-900 mt-20 transition-colors">
+    <footer
+      id="about"
+      className="bg-noir-50 dark:bg-black text-black dark:text-white border-t border-noir-200 dark:border-noir-900 mt-20 transition-colors"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10">
           {/* Brand Info */}
