@@ -102,17 +102,22 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     setItems((prev) => {
       const existing = prev.find((i) => i.id === cartItemId);
+      const maxStock =
+        item.stock_count !== undefined && item.stock_count !== null ? item.stock_count : Infinity;
       if (existing) {
+        const nextQty = Math.min(maxStock, existing.quantity + quantity);
         return prev.map((i) =>
           i.id === cartItemId
             ? {
                 ...i,
-                quantity: i.quantity + quantity,
-                total_price: (i.quantity + quantity) * i.unit_price,
+                quantity: nextQty,
+                total_price: nextQty * i.unit_price,
               }
             : i
         );
       } else {
+        const nextQty = Math.min(maxStock, quantity);
+        if (nextQty <= 0) return prev;
         const newItem: CartItem = {
           id: cartItemId,
           food_item_id: item.id,
@@ -123,9 +128,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           is_veg: item.is_veg,
           base_price: item.price,
           unit_price: unitPrice,
-          quantity: quantity,
+          quantity: nextQty,
           selected_customizations: customizations,
-          total_price: unitPrice * quantity,
+          total_price: unitPrice * nextQty,
         };
         return [...prev, newItem];
       }

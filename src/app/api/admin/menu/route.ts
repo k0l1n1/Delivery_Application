@@ -125,12 +125,21 @@ export async function POST(req: NextRequest) {
         const retry = await supabase.from(table).insert(fallbackPayload).select().single();
         data = retry.data;
         error = retry.error;
+        if (!error && data?.id && table === 'food_items' && rawPayload.stock_count !== undefined && rawPayload.stock_count !== null) {
+          await supabase.from('food_customizations').insert({
+            food_item_id: data.id,
+            name: '__stock__',
+            options: [{ stock_count: rawPayload.stock_count }],
+          });
+        }
       }
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({
-        data: rawPayload.category_name
-          ? { ...data, category_name: rawPayload.category_name }
-          : data,
+        data: {
+          ...data,
+          ...(rawPayload.category_name ? { category_name: rawPayload.category_name } : {}),
+          ...(rawPayload.stock_count !== undefined ? { stock_count: rawPayload.stock_count } : {}),
+        },
       });
     }
 

@@ -19,7 +19,7 @@ export async function GET() {
   try {
     const { data: ordersData, error } = await supabase
       .from('orders')
-      .select('*, order_items(*), profiles(full_name)')
+      .select('*, order_items(*), profiles(full_name), restaurants(name)')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -29,9 +29,14 @@ export async function GET() {
     const mapped = (ordersData || []).map((o: Record<string, unknown>) => {
       const snap = (o.delivery_address_snapshot || {}) as Record<string, unknown>;
       const profile = (o.profiles || {}) as Record<string, unknown>;
+      const rest = (o.restaurants || {}) as Record<string, unknown>;
       return {
         ...o,
         delivery_address: snap,
+        restaurant_name:
+          (o.restaurant_name as string) ||
+          (rest.name as string) ||
+          'MILLET CAFE',
         customer_name:
           (o.customer_name as string) ||
           (snap.customer_name as string) ||
