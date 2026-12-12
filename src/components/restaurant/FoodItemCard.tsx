@@ -52,9 +52,9 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
 
   return (
     <>
-      <div className="bg-white dark:bg-[#121215] rounded-3xl border border-noir-200/80 dark:border-noir-800 p-4 flex flex-col justify-between gap-3 hover:border-black dark:hover:border-noir-600 transition-all shadow-subtle dark:shadow-none hover:shadow-premium group">
+      <div className="bg-white dark:bg-[#121215] rounded-2xl border border-noir-200/80 dark:border-noir-800 p-3 flex flex-col justify-between gap-2.5 hover:border-black dark:hover:border-noir-600 transition-all shadow-subtle dark:shadow-none hover:shadow-premium group">
         {/* Top Media & Badges */}
-        <div className="relative w-full h-44 rounded-2xl overflow-hidden bg-noir-100 dark:bg-noir-900">
+        <div className="relative w-full h-32 sm:h-36 rounded-xl overflow-hidden bg-noir-100 dark:bg-noir-900">
           <Image
             src={item.image_url}
             alt={item.name}
@@ -107,9 +107,9 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
         </div>
 
         {/* Middle Info */}
-        <div className="space-y-1.5 px-0.5">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="font-bold text-base text-black dark:text-white line-clamp-1">
+        <div className="space-y-1 px-0.5">
+          <div className="flex items-center justify-between gap-1.5">
+            <h4 className="font-bold text-sm text-black dark:text-white line-clamp-1">
               {item.name}
             </h4>
             <span
@@ -126,38 +126,38 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
             </span>
           </div>
 
-          <p className="text-xs text-noir-500 dark:text-noir-400 line-clamp-2 leading-relaxed min-h-[2.25rem]">
+          <p className="text-[11px] text-noir-500 dark:text-noir-400 line-clamp-2 leading-snug min-h-[1.9rem]">
             {item.description}
           </p>
 
           {/* Rating & Prep Time */}
-          <div className="flex items-center gap-4 pt-1 text-xs text-noir-600 dark:text-noir-400">
+          <div className="flex items-center gap-3 pt-0.5 text-[11px] text-noir-600 dark:text-noir-400">
             <span className="inline-flex items-center gap-1 font-semibold text-black dark:text-white">
-              <Star className="w-3.5 h-3.5 fill-[#F5C443] text-[#F5C443]" />
+              <Star className="w-3 h-3 fill-[#F5C443] text-[#F5C443]" />
               <span>4.8</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5 text-noir-400" />
+              <Clock className="w-3 h-3 text-noir-400" />
               <span>{prepMins}-{prepMins + 5} min</span>
             </span>
           </div>
         </div>
 
         {/* Bottom Price & Circular Add Button */}
-        <div className="flex items-center justify-between pt-1 px-0.5">
-          <div className="flex items-baseline gap-2">
-            <span className="font-mono font-extrabold text-lg text-black dark:text-white">
+        <div className="flex items-center justify-between pt-0.5 px-0.5">
+          <div className="flex items-baseline gap-1.5">
+            <span className="font-mono font-extrabold text-sm sm:text-base text-black dark:text-white">
               {formatCurrency(item.price)}
             </span>
             {item.compare_at_price && item.compare_at_price > item.price && (
-              <span className="font-mono text-xs text-noir-400 dark:text-noir-500 line-through">
+              <span className="font-mono text-[11px] text-noir-400 dark:text-noir-500 line-through">
                 {formatCurrency(item.compare_at_price)}
               </span>
             )}
           </div>
 
           {isSoldOut ? (
-            <span className="px-3.5 py-2 rounded-full bg-noir-200 dark:bg-noir-800 text-noir-500 dark:text-noir-400 text-xs font-semibold cursor-not-allowed">
+            <span className="px-2.5 py-1 rounded-full bg-noir-200 dark:bg-noir-800 text-noir-500 dark:text-noir-400 text-[10px] font-semibold cursor-not-allowed">
               Sold Out
             </span>
           ) : (
@@ -165,16 +165,16 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
               type="button"
               onClick={handleAddClick}
               aria-label={`Add ${item.name} to cart`}
-              className={`w-10 h-10 rounded-full flex items-center justify-center shadow-sm transition-all ${
+              className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-all ${
                 justAdded
                   ? 'bg-emerald-600 text-white scale-105'
                   : 'bg-[#F5C443] hover:bg-[#eab32e] text-black hover:scale-105 active:scale-95'
               }`}
             >
               {justAdded ? (
-                <Check className="w-4 h-4 stroke-[2.5]" />
+                <Check className="w-3.5 h-3.5 stroke-[2.5]" />
               ) : (
-                <Plus className="w-5 h-5 stroke-[2.25]" />
+                <Plus className="w-4 h-4 stroke-[2.25]" />
               )}
             </button>
           )}

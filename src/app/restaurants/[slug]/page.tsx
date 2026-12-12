@@ -156,7 +156,7 @@ export default function RestaurantDetailPage() {
         </div>
 
         {displayedItems.length > 0 ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {displayedItems.map((item) => (
               <FoodItemCard
                 key={item.id}
