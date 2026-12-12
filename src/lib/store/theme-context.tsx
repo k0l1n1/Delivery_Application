@@ -28,10 +28,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (saved === 'dark' || saved === 'light') {
         setThemeState(saved);
         applyTheme(saved);
-      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        setThemeState('dark');
-        applyTheme('dark');
       } else {
+        setThemeState('light');
         applyTheme('light');
       }
     } catch {

@@ -27,7 +27,7 @@ export default function Navbar() {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-noir-200 dark:border-noir-800 transition-colors">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-[#E8E2D5] dark:border-noir-800 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-3 items-center h-20">
           {/* Left: Minimal Navigation Links (Menu, Location, About) */}
@@ -86,7 +86,7 @@ export default function Navbar() {
               >
                 <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" />
                 {itemCount > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-black text-white dark:bg-white dark:text-black text-[11px] font-mono font-bold h-5 w-5 rounded-full flex items-center justify-center border-2 border-white dark:border-black shadow-sm">
+                  <span className="absolute -top-1 -right-1 bg-[#F5C443] text-[#1A1714] text-[11px] font-mono font-bold h-5 w-5 rounded-full flex items-center justify-center border-2 border-white dark:border-black shadow-sm">
                     {itemCount}
                   </span>
                 )}

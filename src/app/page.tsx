@@ -120,39 +120,38 @@ export default function HomePage() {
         </div>
 
         {/* Search Bar */}
-        <div className="relative group">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-noir-400 dark:text-noir-500 group-focus-within:text-black dark:group-focus-within:text-white transition-colors" />
+        <div className="relative group flex items-center bg-white dark:bg-[#111111] rounded-full border border-[#E8E2D5] dark:border-noir-800 p-1.5 shadow-subtle focus-within:border-[#F5C443] transition-all">
+          <Search className="ml-3 w-4 h-4 text-noir-400 dark:text-noir-500 flex-shrink-0" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search menu..."
-            className="w-full pl-11 pr-12 py-3 rounded-2xl border border-noir-200 dark:border-noir-800 bg-noir-50/70 dark:bg-[#111111] focus:bg-white dark:focus:bg-[#0A0A0A] focus:outline-none focus:border-black dark:focus:border-white focus:ring-1 focus:ring-black dark:focus:ring-white text-sm text-black dark:text-white placeholder:text-noir-400 dark:placeholder:text-noir-500 transition-all shadow-2xs"
+            placeholder="Search bowls, wraps, drinks..."
+            className="flex-1 px-3 py-2 bg-transparent focus:outline-none text-sm text-[#1A1714] dark:text-white placeholder:text-noir-400 dark:placeholder:text-noir-500"
           />
-          {searchQuery ? (
+          {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-noir-400 hover:text-black dark:hover:text-white p-0.5 rounded-full hover:bg-noir-200 dark:hover:bg-noir-800 transition-colors"
+              className="mr-1.5 text-noir-400 hover:text-black dark:hover:text-white p-1 rounded-full hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
-          ) : (
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center text-[10px] font-mono text-noir-400 dark:text-noir-600 bg-white dark:bg-[#161616] border border-noir-200 dark:border-noir-800 px-1.5 py-0.5 rounded shadow-2xs select-none">
-              /
-            </span>
           )}
+          <span className="px-4 py-2 rounded-full bg-[#F5C443] text-[#1A1714] text-xs font-semibold select-none">
+            Search
+          </span>
         </div>
       </div>
 
       {/* Food Categories Strip */}
-      <div className="border-b border-noir-200/80 dark:border-noir-800/80 pb-3 transition-colors">
+      <div className="border-b border-[#E8E2D5] dark:border-noir-800/80 pb-3 transition-colors">
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1">
           <button
             onClick={() => setSelectedCategory('all')}
             className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
               selectedCategory === 'all'
-                ? 'bg-black text-white dark:bg-white dark:text-black shadow-xs'
-                : 'bg-white dark:bg-[#121212] text-noir-600 dark:text-noir-300 hover:text-black dark:hover:text-white border border-noir-200 dark:border-noir-800 hover:border-noir-300 dark:hover:border-noir-700'
+                ? 'bg-[#F5C443] text-[#1A1714] shadow-xs'
+                : 'bg-white dark:bg-[#121212] text-[#6B655D] dark:text-noir-300 hover:text-[#1A1714] dark:hover:text-white border border-[#E8E2D5] dark:border-noir-800 hover:border-[#D5CCB8] dark:hover:border-noir-700'
             }`}
           >
             All
@@ -163,8 +162,8 @@ export default function HomePage() {
               onClick={() => setSelectedCategory(cat.slug)}
               className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                 selectedCategory === cat.slug
-                  ? 'bg-black text-white dark:bg-white dark:text-black shadow-xs'
-                  : 'bg-white dark:bg-[#121212] text-noir-600 dark:text-noir-300 hover:text-black dark:hover:text-white border border-noir-200 dark:border-noir-800 hover:border-noir-300 dark:hover:border-noir-700'
+                  ? 'bg-[#F5C443] text-[#1A1714] shadow-xs'
+                  : 'bg-white dark:bg-[#121212] text-[#6B655D] dark:text-noir-300 hover:text-[#1A1714] dark:hover:text-white border border-[#E8E2D5] dark:border-noir-800 hover:border-[#D5CCB8] dark:hover:border-noir-700'
               }`}
             >
               {cat.name}
