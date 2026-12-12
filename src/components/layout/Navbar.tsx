@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
-import { useTheme } from '@/lib/store/theme-context';
 import { useMenu } from '@/lib/store/menu-store';
 import {
   ShoppingBag,
@@ -15,14 +14,11 @@ import {
   LogOut,
   Settings,
   Package,
-  Sun,
-  Moon,
 } from 'lucide-react';
 
 export default function Navbar() {
   const { itemCount } = useCart();
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const { siteSettings } = useMenu();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
@@ -61,22 +57,8 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* Right: Cart, Theme Toggle & Account */}
+          {/* Right: Cart & Account */}
           <div className="flex items-center justify-end gap-2.5 sm:gap-3.5">
-            {/* Theme Toggle (Dark / Light Mode) */}
-            <button
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-              title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-              className="p-2.5 rounded-full border border-noir-200 dark:border-noir-800 bg-white dark:bg-noir-900 hover:bg-noir-50 dark:hover:bg-noir-800 transition-colors flex items-center justify-center text-black dark:text-white"
-            >
-              {theme === 'light' ? (
-                <Moon className="w-4 h-4 text-noir-700" />
-              ) : (
-                <Sun className="w-4 h-4 text-amber-400" />
-              )}
-            </button>
-
             {/* Cart Option (hidden for admin) */}
             {user?.role !== 'admin' && (
               <Link
@@ -126,24 +108,6 @@ export default function Navbar() {
                     </div>
 
                     <div className="py-1">
-                      {/* Dark/Light mode toggle in dropdown */}
-                      <button
-                        onClick={toggleTheme}
-                        className="w-full flex items-center justify-between px-3 py-2 text-xs text-noir-800 dark:text-noir-200 hover:bg-noir-100 dark:hover:bg-noir-800 rounded-lg transition-colors"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          {theme === 'light' ? (
-                            <Moon className="w-4 h-4 text-noir-500" />
-                          ) : (
-                            <Sun className="w-4 h-4 text-amber-400" />
-                          )}
-                          <span>{theme === 'light' ? 'Dark Mode' : 'Light Mode'}</span>
-                        </span>
-                        <span className="text-[10px] font-mono uppercase text-noir-400 dark:text-noir-500">
-                          {theme === 'light' ? 'Off' : 'On'}
-                        </span>
-                      </button>
-
                       {user.role !== 'admin' && (
                         <>
                           <Link

@@ -112,32 +112,36 @@ export default function HomePage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       {/* Header & Search Bar */}
-      <div className="space-y-4">
-        <div className="flex items-baseline justify-between">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-black dark:text-white transition-colors">
+      {/* Top Warm Header & Search Bar */}
+      <div className="bg-[#F2EFE7] border border-[#E8E2D5] rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1A1714]">
             {siteSettings.menuTitle}
           </h1>
+          <p className="text-xs text-[#6B655D] mt-0.5">
+            Fresh millet bowls, wraps &amp; drinks delivered on campus
+          </p>
         </div>
 
         {/* Search Bar */}
-        <div className="relative group flex items-center bg-white dark:bg-[#111111] rounded-full border border-[#E8E2D5] dark:border-noir-800 p-1.5 shadow-subtle focus-within:border-[#F5C443] transition-all">
-          <Search className="ml-3 w-4 h-4 text-noir-400 dark:text-noir-500 flex-shrink-0" />
+        <div className="relative group flex items-center bg-white rounded-full border border-[#E8E2D5] p-1.5 shadow-subtle focus-within:border-[#F5C443] transition-all w-full sm:max-w-md">
+          <Search className="ml-3 w-4 h-4 text-noir-400 flex-shrink-0" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search bowls, wraps, drinks..."
-            className="flex-1 px-3 py-2 bg-transparent focus:outline-none text-sm text-[#1A1714] dark:text-white placeholder:text-noir-400 dark:placeholder:text-noir-500"
+            className="flex-1 px-3 py-1.5 bg-transparent focus:outline-none text-sm text-[#1A1714] placeholder:text-noir-400"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="mr-1.5 text-noir-400 hover:text-black dark:hover:text-white p-1 rounded-full hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors"
+              className="mr-1.5 text-noir-400 hover:text-black p-1 rounded-full hover:bg-noir-100 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
           )}
-          <span className="px-4 py-2 rounded-full bg-[#F5C443] text-[#1A1714] text-xs font-semibold select-none">
+          <span className="px-4 py-1.5 rounded-full bg-[#F5C443] text-[#1A1714] text-xs font-semibold select-none">
             Search
           </span>
         </div>
