@@ -119,6 +119,7 @@ export interface CartItem {
   unit_price: number; // in paise
   base_price: number; // in paise
   quantity: number;
+  max_stock?: number | null;
   selected_customizations: CartItemOption[];
   total_price: number; // in paise
   special_notes?: string;

@@ -152,11 +152,10 @@ export default function HomePage() {
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1">
           <button
             onClick={() => setSelectedCategory('all')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-              selectedCategory === 'all'
+            className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === 'all'
                 ? 'bg-[#F5C443] text-[#1A1714] shadow-xs'
                 : 'bg-white dark:bg-[#121212] text-[#6B655D] dark:text-noir-300 hover:text-[#1A1714] dark:hover:text-white border border-[#E8E2D5] dark:border-noir-800 hover:border-[#D5CCB8] dark:hover:border-noir-700'
-            }`}
+              }`}
           >
             All
           </button>
@@ -164,11 +163,10 @@ export default function HomePage() {
             <button
               key={cat.id}
               onClick={() => setSelectedCategory(cat.slug)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                selectedCategory === cat.slug
+              className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === cat.slug
                   ? 'bg-[#F5C443] text-[#1A1714] shadow-xs'
                   : 'bg-white dark:bg-[#121212] text-[#6B655D] dark:text-noir-300 hover:text-[#1A1714] dark:hover:text-white border border-[#E8E2D5] dark:border-noir-800 hover:border-[#D5CCB8] dark:hover:border-noir-700'
-              }`}
+                }`}
             >
               {cat.name}
             </button>

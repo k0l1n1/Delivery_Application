@@ -129,6 +129,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           base_price: item.price,
           unit_price: unitPrice,
           quantity: nextQty,
+          max_stock: item.stock_count ?? null,
           selected_customizations: customizations,
           total_price: unitPrice * nextQty,
         };
@@ -158,15 +159,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
 
     setItems((prev) =>
-      prev.map((item) =>
-        item.id === cartItemId
-          ? {
-              ...item,
-              quantity: newQuantity,
-              total_price: item.unit_price * newQuantity,
-            }
-          : item
-      )
+      prev.map((item) => {
+        if (item.id !== cartItemId) return item;
+        const maxAllowed =
+          item.max_stock !== undefined && item.max_stock !== null ? item.max_stock : Infinity;
+        const clampedQty = Math.min(maxAllowed, newQuantity);
+        return {
+          ...item,
+          quantity: clampedQty,
+          total_price: item.unit_price * clampedQty,
+        };
+      })
     );
   };
 

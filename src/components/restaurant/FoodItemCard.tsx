@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -28,13 +29,18 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
     .filter((i) => i.food_item_id === item.id)
     .reduce((acc, curr) => acc + curr.quantity, 0);
 
+  const atMaxStock =
+    item.stock_count !== undefined &&
+    item.stock_count !== null &&
+    inCartCount >= item.stock_count;
+
   const triggerAddedAnimation = () => {
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1100);
   };
 
   const handleAddClick = () => {
-    if (isSoldOut) return;
+    if (isSoldOut || atMaxStock) return;
     if (item.customizations && item.customizations.length > 0) {
       setModalOpen(true);
     } else {
@@ -59,9 +65,8 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
             src={item.image_url}
             alt={item.name}
             fill
-            className={`object-cover transition-transform duration-300 ${
-              isSoldOut ? 'opacity-45 grayscale' : 'group-hover:scale-105'
-            }`}
+            className={`object-cover transition-transform duration-300 ${isSoldOut ? 'opacity-45 grayscale' : 'group-hover:scale-105'
+              }`}
             sizes="(max-width: 768px) 100vw, 33vw"
           />
 
@@ -90,11 +95,10 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
             className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 dark:bg-black/65 backdrop-blur-sm flex items-center justify-center shadow-sm hover:scale-105 transition-transform"
           >
             <Heart
-              className={`w-4 h-4 transition-colors ${
-                liked
+              className={`w-4 h-4 transition-colors ${liked
                   ? 'fill-[#F5C443] text-[#F5C443]'
                   : 'text-noir-600 dark:text-noir-300'
-              }`}
+                }`}
             />
           </button>
 
@@ -114,14 +118,12 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
             </h4>
             <span
               title={item.is_veg ? 'Veg' : 'Non-Veg'}
-              className={`w-3.5 h-3.5 shrink-0 border ${
-                item.is_veg ? 'border-emerald-500' : 'border-rose-500'
-              } flex items-center justify-center p-0.5 rounded-sm`}
+              className={`w-3.5 h-3.5 shrink-0 border ${item.is_veg ? 'border-emerald-500' : 'border-rose-500'
+                } flex items-center justify-center p-0.5 rounded-sm`}
             >
               <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  item.is_veg ? 'bg-emerald-500' : 'bg-rose-500'
-                }`}
+                className={`w-1.5 h-1.5 rounded-full ${item.is_veg ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
               />
             </span>
           </div>
@@ -164,12 +166,15 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
             <button
               type="button"
               onClick={handleAddClick}
+              disabled={atMaxStock}
+              title={atMaxStock ? 'Max available stock in bag' : `Add ${item.name} to cart`}
               aria-label={`Add ${item.name} to cart`}
-              className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-all ${
-                justAdded
+              className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-all ${atMaxStock
+                  ? 'bg-noir-200 text-noir-400 cursor-not-allowed'
+                  : justAdded
                   ? 'bg-emerald-600 text-white scale-105'
                   : 'bg-[#F5C443] hover:bg-[#eab32e] text-black hover:scale-105 active:scale-95'
-              }`}
+                }`}
             >
               {justAdded ? (
                 <Check className="w-3.5 h-3.5 stroke-[2.5]" />
