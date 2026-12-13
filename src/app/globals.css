@@ -39,6 +39,50 @@ body {
 }
 
 /* ==========================================================================
+   WARM CREAM, WHITE & AMBER-GOLD LIGHT THEME (ALL PAGES)
+   ========================================================================== */
+body {
+  background-color: #FAF8F3;
+  color: #1A1714;
+}
+
+.bg-noir-50,
+.bg-noir-100 {
+  background-color: #F2EFE7;
+}
+
+.border-noir-100,
+.border-noir-200,
+.border-noir-300 {
+  border-color: #E8E2D5;
+}
+
+.text-black {
+  color: #1A1714;
+}
+
+.text-noir-500,
+.text-noir-600 {
+  color: #6B655D;
+}
+
+button.bg-black,
+a.bg-black {
+  background-color: #F5C443 !important;
+  color: #1A1714 !important;
+}
+
+button.bg-black:hover,
+a.bg-black:hover {
+  background-color: #EAB32E !important;
+}
+
+button.bg-black .text-white,
+a.bg-black .text-white {
+  color: #1A1714 !important;
+}
+
+/* ==========================================================================
    GLOBAL DARK MODE HIGH-CONTRAST ENGINE
    ========================================================================== */
 

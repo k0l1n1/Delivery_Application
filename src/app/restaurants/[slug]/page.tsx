@@ -107,8 +107,8 @@ export default function RestaurantDetailPage() {
               onClick={() => setActiveMenuTab('all')}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                 activeMenuTab === 'all'
-                  ? 'bg-black text-white'
-                  : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+                  ? 'bg-[#F5C443] text-[#1A1714]'
+                  : 'bg-[#F2EFE7] text-[#6B655D] hover:bg-[#E8E2D5]'
               }`}
             >
               Full Menu ({restaurant.items?.length || 0})
@@ -119,8 +119,8 @@ export default function RestaurantDetailPage() {
                 onClick={() => setActiveMenuTab(cat)}
                 className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                   activeMenuTab === cat
-                    ? 'bg-black text-white'
-                    : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+                    ? 'bg-[#F5C443] text-[#1A1714]'
+                    : 'bg-[#F2EFE7] text-[#6B655D] hover:bg-[#E8E2D5]'
                 }`}
               >
                 {cat}
