@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
+import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency } from '@/lib/utils';
 import {
   Trash2,
@@ -34,6 +35,10 @@ export default function CartPage() {
     applyCoupon,
     removeCoupon,
   } = useCart();
+  const { restaurants } = useMenu();
+  const liveItemsMap = new Map(
+    restaurants.flatMap((r) => r.items || []).map((fi) => [fi.id, fi])
+  );
   const { user } = useAuth();
 
   const [couponInput, setCouponInput] = useState('');
@@ -151,12 +156,27 @@ export default function CartPage() {
                       </span>
                       <button
                         onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                        className="p-1 hover:bg-noir-100 dark:hover:bg-noir-700 rounded-full transition-colors text-black dark:text-white"
+                        disabled={(() => {
+                          const liveStock = liveItemsMap.get(item.food_item_id)?.stock_count ?? item.max_stock;
+                          return liveStock !== undefined && liveStock !== null && item.quantity >= liveStock;
+                        })()}
+                        className="p-1 hover:bg-noir-100 dark:hover:bg-noir-700 rounded-full transition-colors text-black dark:text-white disabled:opacity-35 disabled:cursor-not-allowed"
                         aria-label="Increase quantity"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
                     </div>
+                    {(() => {
+                      const liveStock = liveItemsMap.get(item.food_item_id)?.stock_count ?? item.max_stock;
+                      if (liveStock !== undefined && liveStock !== null && item.quantity >= liveStock) {
+                        return (
+                          <span className="text-[10px] font-mono text-noir-500">
+                            Max {liveStock} available
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
 
                     <span className="font-mono font-bold text-sm text-black dark:text-white">
                       {formatCurrency(item.total_price)}

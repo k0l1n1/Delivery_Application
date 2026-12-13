@@ -111,6 +111,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             ? {
                 ...i,
                 quantity: nextQty,
+                max_stock: item.stock_count ?? null,
                 total_price: nextQty * i.unit_price,
               }
             : i
