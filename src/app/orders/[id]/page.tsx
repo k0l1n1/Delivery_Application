@@ -280,41 +280,6 @@ export default function OrderTrackingPage() {
                 {[order.delivery_address.building_name, order.delivery_address.block_wing].filter(Boolean).join(' • ')}
               </div>
             </div>
-
-            {/* Courier Profile */}
-            <div className="p-4 bg-noir-50 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="relative w-10 h-10 rounded-full overflow-hidden bg-noir-200 border border-noir-300">
-                  <Image
-                    src={
-                      order.delivery_partner?.avatar_url ||
-                      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80'
-                    }
-                    alt="Courier"
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-                <div>
-                  <h4 className="font-bold text-xs text-black">
-                    {order.delivery_partner?.name || 'Assigned Courier'}
-                  </h4>
-                  <p className="text-[11px] text-noir-500 font-mono">
-                    {order.delivery_partner?.vehicle_number || 'Express Courier'}
-                  </p>
-                </div>
-              </div>
-
-              {order.delivery_partner?.phone && (
-                <a
-                  href={`tel:${order.delivery_partner.phone}`}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-noir-300 text-xs font-semibold text-black hover:bg-noir-100 transition-colors"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span>Call Courier</span>
-                </a>
-              )}
-            </div>
           </div>
         </div>
 
