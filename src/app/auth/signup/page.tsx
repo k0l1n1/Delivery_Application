@@ -52,7 +52,7 @@ export default function SignupPage() {
     setLoading(true);
     try {
       await signup({ name: trimmedName, ...result.credentials, password }, 'customer');
-      router.push(redirectPath);
+      router.replace('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create account.');
     } finally {

@@ -53,7 +53,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login({ ...result.credentials, password }, 'customer');
-      router.push(redirectPath);
+      router.replace(redirectPath.startsWith('/admin') ? '/' : redirectPath);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No account found. Please create an account first.');
     } finally {
