@@ -41,8 +41,7 @@ export default function CheckoutPage() {
   } = useCart();
   const { addresses, setSingleAddress, user, isLoading: authLoading } = useAuth();
   const { createOrder } = useOrders();
-  const { siteSettings } = useMenu();
-  const { decrementStock } = useMenu();
+  const { siteSettings, decrementStock, getDeliveryFeeForLocation } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
 
   const [customerName, setCustomerName] = useState(user?.full_name || '');
@@ -62,8 +61,14 @@ export default function CheckoutPage() {
   const addressSectionRef = useRef<HTMLDivElement>(null);
   const recipientSectionRef = useRef<HTMLDivElement>(null);
 
-  // New delivery location form
   const [newBuildingName, setNewBuildingName] = useState(deliveryLocations[0] || '');
+
+  // Keep dropdown synced with available deliveryLocations
+  useEffect(() => {
+    if (deliveryLocations.length > 0 && !deliveryLocations.includes(newBuildingName)) {
+      setNewBuildingName(deliveryLocations[0]);
+    }
+  }, [deliveryLocations, newBuildingName]);
 
   // Sync user profile once authenticated
   useEffect(() => {
@@ -141,6 +146,14 @@ export default function CheckoutPage() {
       ? rawAddress
       : undefined;
 
+  const effectiveDeliveryFee = selectedAddress
+    ? getDeliveryFeeForLocation(selectedAddress.building_name, deliveryFee)
+    : deliveryFee;
+  const effectiveTotalAmount = Math.max(
+    0,
+    subtotal + effectiveDeliveryFee + taxAmount - discountAmount
+  );
+
   const handleAddNewAddress = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBuildingName) return;
@@ -192,7 +205,7 @@ export default function CheckoutPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          amount: totalAmount,
+          amount: effectiveTotalAmount,
           currency: 'INR',
           receipt: `rcpt_${Date.now()}`,
         }),
@@ -285,10 +298,10 @@ export default function CheckoutPage() {
       delivery_address: selectedAddress!,
       status: 'placed',
       subtotal_amount: subtotal,
-      delivery_fee: deliveryFee,
+      delivery_fee: effectiveDeliveryFee,
       tax_amount: taxAmount,
       discount_amount: discountAmount,
-      total_amount: totalAmount,
+      total_amount: effectiveTotalAmount,
       payment_method: method,
       payment_status: payStatus,
       special_instructions: deliveryInstructions,
@@ -367,7 +380,12 @@ export default function CheckoutPage() {
                   <span className="font-bold font-mono text-xs text-black">
                     {selectedAddress.building_name}
                   </span>
-                  <Check className="w-4 h-4 text-black" />
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white border border-[#E8E2D5] text-[#6B655D]">
+                      {effectiveDeliveryFee === 0 ? 'Free Delivery' : `Fee: ${formatCurrency(effectiveDeliveryFee)}`}
+                    </span>
+                    <Check className="w-4 h-4 text-black" />
+                  </div>
                 </div>
                 {(selectedAddress.room_number || selectedAddress.block_wing || selectedAddress.floor) && (
                   <p className="text-[11px] text-noir-500 font-mono">
@@ -574,7 +592,7 @@ export default function CheckoutPage() {
               <div className="flex items-center justify-between text-noir-600">
                 <span>Delivery Courier Fee</span>
                 <span className="font-mono text-black">
-                  {deliveryFee === 0 ? 'FREE' : formatCurrency(deliveryFee)}
+                  {effectiveDeliveryFee === 0 ? 'FREE' : formatCurrency(effectiveDeliveryFee)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-noir-600">
@@ -589,7 +607,7 @@ export default function CheckoutPage() {
               )}
               <div className="pt-2 border-t border-noir-200 flex items-center justify-between text-base font-bold text-black">
                 <span>Total Amount</span>
-                <span className="font-mono">{formatCurrency(totalAmount)}</span>
+                <span className="font-mono">{formatCurrency(effectiveTotalAmount)}</span>
               </div>
             </div>
 
@@ -626,7 +644,7 @@ export default function CheckoutPage() {
               ) : (
                 <>
                   <Lock className="w-3.5 h-3.5" />
-                  <span>Confirm Order • {formatCurrency(totalAmount)}</span>
+                  <span>Confirm Order • {formatCurrency(effectiveTotalAmount)}</span>
                 </>
               )}
             </button>
@@ -648,11 +666,14 @@ export default function CheckoutPage() {
                   onChange={(e) => setNewBuildingName(e.target.value)}
                   className="w-full mt-1 p-3 rounded-xl border border-noir-300 text-xs bg-white"
                 >
-                  {deliveryLocations.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
+                  {deliveryLocations.map((b) => {
+                    const fee = getDeliveryFeeForLocation(b, 0);
+                    return (
+                      <option key={b} value={b}>
+                        {b} — {fee === 0 ? 'Free Delivery' : `₹${Math.round(fee / 100)}`}
+                      </option>
+                    );
+                  })}
                 </select>
                 <p className="text-[11px] text-noir-500 font-mono mt-2">
                   Delivery is only available to these designated campus locations.

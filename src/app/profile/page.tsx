@@ -29,7 +29,7 @@ export default function ProfilePage() {
     ? orders.filter((order) => order.user_id === user.id)
     : [];
   const { addItem, clearCart } = useCart();
-  const { siteSettings, restaurants } = useMenu();
+  const { siteSettings, restaurants, getDeliveryFeeForLocation } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
   const activeAddresses = addresses.filter((addr) =>
     deliveryLocations.includes(addr.building_name)
@@ -371,11 +371,14 @@ export default function ProfilePage() {
                   onChange={(e) => setNewBuilding(e.target.value)}
                   className="w-full mt-1 p-3 rounded-xl border border-noir-300 text-xs bg-white"
                 >
-                  {deliveryLocations.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
+                  {deliveryLocations.map((b) => {
+                    const fee = getDeliveryFeeForLocation(b, 0);
+                    return (
+                      <option key={b} value={b}>
+                        {b} — {fee === 0 ? 'Free Delivery' : `₹${Math.round(fee / 100)}`}
+                      </option>
+                    );
+                  })}
                 </select>
                 <p className="text-[11px] text-noir-500 font-mono mt-2">
                   Delivery is only available to these designated campus locations.

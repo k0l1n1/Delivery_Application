@@ -35,11 +35,20 @@ export default function CartPage() {
     applyCoupon,
     removeCoupon,
   } = useCart();
-  const { restaurants } = useMenu();
+  const { user, addresses } = useAuth();
+  const { restaurants, siteSettings, getDeliveryFeeForLocation } = useMenu();
+  const savedAddr = addresses[0];
+  const validSavedLoc =
+    savedAddr && siteSettings.deliveryLocations.includes(savedAddr.building_name)
+      ? savedAddr.building_name
+      : undefined;
+  const effectiveDeliveryFee = validSavedLoc
+    ? getDeliveryFeeForLocation(validSavedLoc, deliveryFee)
+    : deliveryFee;
+  const effectiveGrandTotal = Math.max(0, subtotal + effectiveDeliveryFee + taxAmount - discountAmount);
   const liveItemsMap = new Map(
     restaurants.flatMap((r) => r.items || []).map((fi) => [fi.id, fi])
   );
-  const { user } = useAuth();
 
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -279,10 +288,10 @@ export default function CartPage() {
               <div className="flex items-center justify-between text-noir-600 dark:text-noir-400">
                 <span>Delivery Courier Fee</span>
                 <span className="font-mono text-black dark:text-white">
-                  {deliveryFee === 0 ? (
+                  {effectiveDeliveryFee === 0 ? (
                     <span className="text-emerald-600 font-bold uppercase text-[10px]">Free</span>
                   ) : (
-                    formatCurrency(deliveryFee)
+                    formatCurrency(effectiveDeliveryFee)
                   )}
                 </span>
               </div>
@@ -301,7 +310,7 @@ export default function CartPage() {
 
               <div className="pt-3 border-t border-noir-200 dark:border-noir-800 flex items-center justify-between text-base font-bold text-black dark:text-white">
                 <span>Grand Total</span>
-                <span className="font-mono">{formatCurrency(totalAmount)}</span>
+                <span className="font-mono">{formatCurrency(effectiveGrandTotal)}</span>
               </div>
             </div>
 

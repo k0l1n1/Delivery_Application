@@ -24,6 +24,7 @@ import {
   TicketPercent,
   Truck,
   SlidersHorizontal,
+  MapPin,
   Check,
   ExternalLink,
   Menu,
@@ -43,7 +44,7 @@ const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
   { key: 'delivered', label: 'Delivered to Doorstep' },
 ];
 
-type AdminTab = 'overview' | 'menu' | 'canteens' | 'coupons' | 'orders' | 'storefront';
+type AdminTab = 'overview' | 'menu' | 'canteens' | 'locations' | 'coupons' | 'orders' | 'storefront';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -60,6 +61,9 @@ export default function AdminDashboard() {
     addOutlet,
     deleteOutlet,
     updateSiteSettings,
+    addDeliveryLocation,
+    updateDeliveryLocationFee,
+    removeDeliveryLocation,
     addCoupon,
     updateCoupon,
     deleteCoupon,
@@ -74,6 +78,8 @@ export default function AdminDashboard() {
   const [newOutletAddress, setNewOutletAddress] = useState('');
   const [newOutletFee, setNewOutletFee] = useState('0');
   const [newOutletMinOrder, setNewOutletMinOrder] = useState('50');
+  const [newLocName, setNewLocName] = useState('');
+  const [newLocFee, setNewLocFee] = useState('0');
 
   // Add / Edit Menu / Combo modal state
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
@@ -324,6 +330,7 @@ export default function AdminDashboard() {
     { id: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
     { id: 'menu', label: 'Menu & Combos', icon: <UtensilsCrossed className="w-4 h-4" />, count: totalMenuCount },
     { id: 'canteens', label: 'Outlet Settings', icon: <Store className="w-4 h-4" />, count: restaurants.length },
+    { id: 'locations', label: 'Delivery Locations', icon: <MapPin className="w-4 h-4" />, count: siteSettings.deliveryLocations.length },
     { id: 'coupons', label: 'Discount Coupons', icon: <TicketPercent className="w-4 h-4" />, count: coupons.length },
     { id: 'orders', label: 'Order Tracking', icon: <Truck className="w-4 h-4" />, count: orders.length },
     { id: 'storefront', label: 'Storefront', icon: <SlidersHorizontal className="w-4 h-4" /> },
@@ -1016,6 +1023,122 @@ export default function AdminDashboard() {
             </div>
           )}
 
+          {/* TAB: DELIVERY LOCATIONS */}
+          {activeTab === 'locations' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-3xl border border-[#E8E2D5] p-6 shadow-subtle space-y-5">
+                <div>
+                  <h2 className="text-lg font-bold text-[#1A1714]">Delivery Locations &amp; Charges</h2>
+                  <p className="text-xs text-[#6B655D] font-mono">
+                    Add or remove campus delivery locations and set custom delivery charges per location
+                  </p>
+                </div>
+
+                {/* Add New Location Form */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newLocName.trim()) return;
+                    const feePaise = Math.max(0, Math.round(Number(newLocFee || 0) * 100));
+                    addDeliveryLocation(newLocName.trim(), feePaise);
+                    setNewLocName('');
+                    setNewLocFee('0');
+                  }}
+                  className="p-4 rounded-2xl bg-[#FAF8F3] border border-[#E8E2D5] grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"
+                >
+                  <div>
+                    <label className="text-[11px] font-mono uppercase text-[#6B655D]">Location Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={newLocName}
+                      onChange={(e) => setNewLocName(e.target.value)}
+                      placeholder="e.g. Library Block"
+                      className="w-full mt-1 p-2.5 rounded-xl border border-[#E8E2D5] bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-mono uppercase text-[#6B655D]">Delivery Charge (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={newLocFee}
+                      onChange={(e) => setNewLocFee(e.target.value)}
+                      placeholder="0 for Free"
+                      className="w-full mt-1 p-2.5 rounded-xl border border-[#E8E2D5] bg-white text-xs font-mono"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="py-2.5 px-5 rounded-full bg-[#F5C443] text-[#1A1714] hover:bg-[#EAB32E] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Location</span>
+                  </button>
+                </form>
+
+                {/* Active Locations List */}
+                <div className="space-y-2.5">
+                  <h3 className="text-xs font-mono uppercase text-[#6B655D]">
+                    Configured Locations ({siteSettings.deliveryLocations.length})
+                  </h3>
+
+                  {siteSettings.deliveryLocations.length === 0 ? (
+                    <p className="text-xs text-[#6B655D] py-6 text-center bg-[#FAF8F3] rounded-2xl border border-[#E8E2D5]">
+                      No delivery locations added yet.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {siteSettings.deliveryLocations.map((loc) => {
+                        const feePaise = siteSettings.locationFees?.[loc] ?? 0;
+                        const feeRupees = Math.round(feePaise / 100);
+                        return (
+                          <div
+                            key={loc}
+                            className="p-4 rounded-2xl border border-[#E8E2D5] bg-[#FAF8F3] flex items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-bold text-[#1A1714] truncate">{loc}</p>
+                              <p className="text-[11px] font-mono text-[#6B655D] mt-0.5">
+                                {feePaise === 0 ? 'Free Delivery' : `Charge: ₹${feeRupees}`}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1 bg-white border border-[#E8E2D5] rounded-xl px-2.5 py-1.5">
+                                <span className="text-[11px] font-mono text-[#6B655D]">₹</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  aria-label={`Delivery fee for ${loc}`}
+                                  value={feeRupees}
+                                  onChange={(e) => {
+                                    const nextFee = Math.max(0, Math.round(Number(e.target.value || 0) * 100));
+                                    updateDeliveryLocationFee(loc, nextFee);
+                                  }}
+                                  className="w-12 text-xs font-mono text-[#1A1714] bg-transparent focus:outline-none text-right"
+                                />
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => removeDeliveryLocation(loc)}
+                                title={`Remove ${loc}`}
+                                className="p-2 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* TAB: STOREFRONT & LOCATIONS */}
           {activeTab === 'storefront' && (
             <div className="space-y-6">
@@ -1085,52 +1208,6 @@ export default function AdminDashboard() {
                     )}
                   </div>
                 </form>
-              </div>
-
-              <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-4">
-                <div>
-                  <h3 className="text-base font-bold text-black">Campus Delivery Locations</h3>
-                  <p className="text-xs text-noir-500 font-mono">
-                    Locations available to customers in Navbar, Checkout, and Footer
-                  </p>
-                </div>
-
-                <form onSubmit={handleAddDeliveryLocation} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newLocationInput}
-                    onChange={(e) => setNewLocationInput(e.target.value)}
-                    placeholder="Add new campus delivery location..."
-                    className="flex-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-black text-white text-xs font-semibold hover:bg-noir-800 transition-colors"
-                  >
-                    Add
-                  </button>
-                </form>
-
-                <div className="flex flex-wrap gap-2">
-                  {siteSettings.deliveryLocations.map((loc) => (
-                    <span
-                      key={loc}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-noir-100 border border-noir-200 text-xs font-mono text-black"
-                    >
-                      <span>{loc}</span>
-                      {siteSettings.deliveryLocations.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDeliveryLocation(loc)}
-                          title="Remove location"
-                          className="text-noir-400 hover:text-red-600"
-                        >
-                          ×
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                </div>
               </div>
             </div>
           )}

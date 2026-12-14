@@ -11,6 +11,7 @@ export interface SiteSettings {
   footerTagline: string;
   operatingHours: string;
   deliveryLocations: string[];
+  locationFees: Record<string, number>; // Fee in paise per location name
 }
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -20,6 +21,7 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
     'Organic millet bowls, curated wholesome combos, stone-ground rolls, and cold-pressed drinks delivered straight to your campus desk, building, and study hub.',
   operatingHours: 'Operating 7:00 AM – 11:00 PM • Fast campus-wide delivery.',
   deliveryLocations: DELIVERY_LOCATIONS,
+  locationFees: {},
 };
 
 interface MenuContextType {
@@ -41,6 +43,10 @@ interface MenuContextType {
   }) => void;
   deleteOutlet: (id: string) => void;
   updateSiteSettings: (updates: Partial<SiteSettings>) => void;
+  addDeliveryLocation: (name: string, feePaise: number) => void;
+  updateDeliveryLocationFee: (name: string, feePaise: number) => void;
+  removeDeliveryLocation: (name: string) => void;
+  getDeliveryFeeForLocation: (locationName?: string, fallbackFee?: number) => number;
   addCoupon: (coupon: Omit<Coupon, 'id'>) => void;
   updateCoupon: (id: string, updates: Partial<Coupon>) => void;
   deleteCoupon: (id: string) => void;
@@ -96,16 +102,29 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     if (isSupabaseConfigured && supabase) {
       (async () => {
         try {
-          const [{ data: restData }, { data: itemData }, { data: catData }, { data: stockCustData }, { data: couponData }] = await Promise.all([
+          const [{ data: restData }, { data: itemData }, { data: catData }, { data: stockCustData }, { data: couponData }, settingsRes] = await Promise.all([
             supabase.from('restaurants').select('*').order('created_at', { ascending: true }),
             supabase.from('food_items').select('*').order('created_at', { ascending: false }),
-            supabase.from('food_categories').select('id, name'),
+            supabase.from('food_categories').select('id, name, slug'),
             supabase.from('food_customizations').select('food_item_id, options').eq('name', '__stock__'),
             supabase.from('coupons').select('*').order('created_at', { ascending: false }),
+            fetch('/api/admin/settings').then((r) => (r.ok ? r.json() : null)).catch(() => null),
           ]);
 
+          if (settingsRes?.settings) {
+            const merged = {
+              ...DEFAULT_SITE_SETTINGS,
+              ...settingsRes.settings,
+              locationFees: settingsRes.settings.locationFees || {},
+            };
+            setSiteSettings(merged);
+            localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
+          }
+
           const catMap = new Map<string, string>(
-            (catData || []).map((c: { id: string; name: string }) => [c.id, c.name])
+            (catData || [])
+              .filter((c: { slug?: string }) => c.slug !== '__site_settings__')
+              .map((c: { id: string; name: string }) => [c.id, c.name])
           );
 
           if (restData && restData.length > 0) {
@@ -355,10 +374,74 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     syncAdminDb('restaurants', 'delete', id);
   };
 
-  const updateSiteSettings = (updates: Partial<SiteSettings>) => {
-    const updated = { ...siteSettings, ...updates };
+  const persistSiteSettings = (updated: SiteSettings) => {
     setSiteSettings(updated);
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(updated));
+    if (isSupabaseConfigured) {
+      fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings: updated }),
+      }).catch(() => {});
+    }
+  };
+
+  const updateSiteSettings = (updates: Partial<SiteSettings>) => {
+    const updated = { ...siteSettings, ...updates };
+    persistSiteSettings(updated);
+  };
+
+  const addDeliveryLocation = (name: string, feePaise: number) => {
+    const clean = name.trim();
+    if (!clean) return;
+    const exists = siteSettings.deliveryLocations.some(
+      (loc) => loc.toLowerCase() === clean.toLowerCase()
+    );
+    const nextLocations = exists
+      ? siteSettings.deliveryLocations
+      : [...siteSettings.deliveryLocations, clean];
+    const nextFees = {
+      ...(siteSettings.locationFees || {}),
+      [clean]: Math.max(0, feePaise),
+    };
+    persistSiteSettings({
+      ...siteSettings,
+      deliveryLocations: nextLocations,
+      locationFees: nextFees,
+    });
+  };
+
+  const updateDeliveryLocationFee = (name: string, feePaise: number) => {
+    const nextFees = {
+      ...(siteSettings.locationFees || {}),
+      [name]: Math.max(0, feePaise),
+    };
+    persistSiteSettings({
+      ...siteSettings,
+      locationFees: nextFees,
+    });
+  };
+
+  const removeDeliveryLocation = (name: string) => {
+    const nextLocations = siteSettings.deliveryLocations.filter((loc) => loc !== name);
+    const nextFees = { ...(siteSettings.locationFees || {}) };
+    delete nextFees[name];
+    persistSiteSettings({
+      ...siteSettings,
+      deliveryLocations: nextLocations,
+      locationFees: nextFees,
+    });
+  };
+
+  const getDeliveryFeeForLocation = (locationName?: string, fallbackFee = 0): number => {
+    if (
+      locationName &&
+      siteSettings.locationFees &&
+      typeof siteSettings.locationFees[locationName] === 'number'
+    ) {
+      return siteSettings.locationFees[locationName];
+    }
+    return fallbackFee;
   };
 
   const addCoupon = (couponData: Omit<Coupon, 'id'>) => {
@@ -421,6 +504,10 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         addOutlet,
         deleteOutlet,
         updateSiteSettings,
+        addDeliveryLocation,
+        updateDeliveryLocationFee,
+        removeDeliveryLocation,
+        getDeliveryFeeForLocation,
         addCoupon,
         updateCoupon,
         deleteCoupon,
