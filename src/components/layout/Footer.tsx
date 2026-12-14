@@ -93,7 +93,7 @@ export default function Footer() {
           </div>
 
           {/* Column 3: Delivery Zones & Campus Info */}
-          <div className="space-y-3">
+          <div id="location" className="space-y-3 scroll-mt-24">
             <p className="text-xs font-mono uppercase tracking-widest text-noir-500 dark:text-noir-400 font-semibold">Delivery Zones</p>
             <ul className="space-y-2 text-sm text-noir-600 dark:text-noir-400">
               {siteSettings.deliveryLocations.slice(0, 5).map((loc) => (
