@@ -488,43 +488,97 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                <div className="bg-white dark:bg-[#121216] p-6 rounded-3xl border border-noir-200/70 dark:border-noir-800 shadow-2xs space-y-4">
-                  <h3 className="font-bold text-sm text-black dark:text-white">Quick Controls</h3>
+                <div className="bg-white p-6 rounded-3xl border border-[#E8E2D5] shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-sm text-[#1A1714]">Quick Controls</h3>
+                    <span className="text-[11px] font-mono text-[#6B655D]">Quick Access</span>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <button
                       onClick={() => {
                         setActiveTab('menu');
                         openAddMenuModal();
                       }}
-                      className="p-4 rounded-2xl border border-noir-200 dark:border-noir-800 hover:border-black dark:hover:border-white text-left space-y-1 transition-colors"
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
                     >
-                      <p className="font-bold text-black dark:text-white">+ Add Menu / Combo</p>
-                      <p className="text-[11px] text-noir-500">Create dish or discounted combo</p>
+                      <p className="font-bold text-[#1A1714]">+ Add Menu / Combo</p>
+                      <p className="text-[11px] text-[#6B655D]">Create dish or discounted combo</p>
                     </button>
                     <button
                       onClick={() => {
                         setActiveTab('coupons');
                         openAddCouponModal();
                       }}
-                      className="p-4 rounded-2xl border border-noir-200 dark:border-noir-800 hover:border-black dark:hover:border-white text-left space-y-1 transition-colors"
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
                     >
-                      <p className="font-bold text-black dark:text-white">+ Issue Coupon</p>
-                      <p className="text-[11px] text-noir-500">Create flat or % discount code</p>
+                      <p className="font-bold text-[#1A1714]">+ Issue Coupon</p>
+                      <p className="text-[11px] text-[#6B655D]">Create flat or % discount code</p>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('locations')}
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
+                    >
+                      <p className="font-bold text-[#1A1714]">Delivery Locations</p>
+                      <p className="text-[11px] text-[#6B655D]">Add places &amp; per-location charges</p>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('announcements')}
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
+                    >
+                      <p className="font-bold text-[#1A1714]">Running Ticker</p>
+                      <p className="text-[11px] text-[#6B655D]">Post offers &amp; scrolling notices</p>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('canteens')}
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
+                    >
+                      <p className="font-bold text-[#1A1714]">Outlet Settings</p>
+                      <p className="text-[11px] text-[#6B655D]">Hours, fees, pause or add outlets</p>
                     </button>
                     <button
                       onClick={() => setActiveTab('storefront')}
-                      className="p-4 rounded-2xl border border-noir-200 dark:border-noir-800 hover:border-black dark:hover:border-white text-left space-y-1 transition-colors"
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
                     >
-                      <p className="font-bold text-black dark:text-white">Edit Storefront</p>
-                      <p className="text-[11px] text-noir-500">Brand, headings &amp; locations</p>
+                      <p className="font-bold text-[#1A1714]">Edit Storefront</p>
+                      <p className="text-[11px] text-[#6B655D]">Brand name, heading &amp; footer copy</p>
                     </button>
                     <button
                       onClick={() => setActiveTab('orders')}
-                      className="p-4 rounded-2xl border border-noir-200 dark:border-noir-800 hover:border-black dark:hover:border-white text-left space-y-1 transition-colors"
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
                     >
-                      <p className="font-bold text-black dark:text-white">Update Tracking</p>
-                      <p className="text-[11px] text-noir-500">Edit live status for any order</p>
+                      <p className="font-bold text-[#1A1714]">Update Tracking</p>
+                      <p className="text-[11px] text-[#6B655D]">Edit live status for any order</p>
                     </button>
+                    <Link
+                      href="/restaurant/dashboard"
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors block"
+                    >
+                      <p className="font-bold text-[#1A1714] flex items-center justify-between">
+                        <span>Kitchen Portal</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-[#6B655D]" />
+                      </p>
+                      <p className="text-[11px] text-[#6B655D]">Manage active kitchen tickets</p>
+                    </Link>
+                    <Link
+                      href="/delivery/dashboard"
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors block"
+                    >
+                      <p className="font-bold text-[#1A1714] flex items-center justify-between">
+                        <span>Courier Portal</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-[#6B655D]" />
+                      </p>
+                      <p className="text-[11px] text-[#6B655D]">View delivery runner dispatch queue</p>
+                    </Link>
+                    <Link
+                      href="/"
+                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors block"
+                    >
+                      <p className="font-bold text-[#1A1714] flex items-center justify-between">
+                        <span>View Live Store</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-[#6B655D]" />
+                      </p>
+                      <p className="text-[11px] text-[#6B655D]">Preview customer menu &amp; offers</p>
+                    </Link>
                   </div>
                 </div>
               </div>
