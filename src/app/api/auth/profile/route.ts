@@ -66,6 +66,51 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ profile: data });
     }
 
+    if (action === 'oauth') {
+      const { accessToken } = body;
+      if (!accessToken) {
+        return NextResponse.json({ error: 'OAuth session token is required.' }, { status: 400 });
+      }
+
+      const { data: authUserRes, error: authUserErr } = await supabase.auth.getUser(accessToken);
+      const authUser = authUserRes?.user;
+      if (authUserErr || !authUser?.email) {
+        return NextResponse.json({ error: 'Could not verify Google account.' }, { status: 401 });
+      }
+
+      const { data: existingProfile } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('email', authUser.email)
+        .maybeSingle();
+
+      if (existingProfile) {
+        return NextResponse.json({ profile: existingProfile });
+      }
+
+      const fullName =
+        authUser.user_metadata?.full_name ||
+        authUser.user_metadata?.name ||
+        authUser.email.split('@')[0];
+
+      const { data: createdProfile, error: createErr } = await supabase
+        .from('profiles')
+        .insert({
+          id: authUser.id,
+          email: authUser.email,
+          phone: authUser.phone || null,
+          full_name: fullName,
+          role: 'customer',
+        })
+        .select()
+        .single();
+
+      if (createErr) {
+        return NextResponse.json({ error: createErr.message }, { status: 400 });
+      }
+      return NextResponse.json({ profile: createdProfile });
+    }
+
     if (action === 'signup') {
       if (!name) {
         return NextResponse.json({ error: 'Full name is required.' }, { status: 400 });

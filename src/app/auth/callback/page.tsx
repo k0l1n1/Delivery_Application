@@ -14,40 +14,20 @@ export default function AuthCallbackPage() {
         return;
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const email = user.email;
-        const fullName =
-          user.user_metadata?.full_name ||
-          user.user_metadata?.name ||
-          (email ? email.split('@')[0] : 'Customer');
-
-        // Ensure profile exists in public.profiles
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) {
         const res = await fetch('/api/auth/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'login', email }),
+          body: JSON.stringify({ action: 'oauth', accessToken: session.access_token }),
         });
 
-        let profile;
         if (res.ok) {
           const json = await res.json();
-          profile = json.profile;
-        } else {
-          const signupRes = await fetch('/api/auth/profile', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'signup', email, name: fullName, role: 'customer' }),
-          });
-          if (signupRes.ok) {
-            const json = await signupRes.json();
-            profile = json.profile;
+          if (json.profile) {
+            localStorage.setItem('millet_user_role', json.profile.role);
+            localStorage.setItem('millet_user_profile', JSON.stringify(json.profile));
           }
-        }
-
-        if (profile) {
-          localStorage.setItem('millet_user_role', profile.role);
-          localStorage.setItem('millet_user_profile', JSON.stringify(profile));
         }
       }
 

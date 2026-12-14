@@ -43,7 +43,16 @@ export async function GET() {
           (snap.full_name as string) ||
           (profile.full_name as string) ||
           'Customer',
-        customer_phone: (o.customer_phone as string) || (snap.customer_phone as string) || (snap.phone as string) || '',
+        customer_phone:
+          (o.customer_phone as string) ||
+          (snap.customer_phone as string) ||
+          (snap.phone as string) ||
+          '',
+        alternate_phone: (snap.alternate_phone as string) || '',
+        student_roll_no:
+          (o.student_roll_no as string) ||
+          (snap.student_roll_no as string) ||
+          '',
         items: o.order_items || [],
       };
     });
@@ -74,6 +83,8 @@ export async function POST(req: NextRequest) {
         ...(order.delivery_address || {}),
         customer_name: order.customer_name || '',
         customer_phone: order.customer_phone || '',
+        alternate_phone: order.alternate_phone || '',
+        student_roll_no: order.student_roll_no || '',
       };
 
       const { data: insertedOrder, error: orderErr } = await supabase
@@ -103,13 +114,14 @@ export async function POST(req: NextRequest) {
       if (Array.isArray(order.items) && order.items.length > 0) {
         const orderItems = order.items
           .filter((it: { food_item_id: string }) => UUID_REGEX.test(it.food_item_id))
-          .map((it: { food_item_id: string; food_name: string; quantity: number; unit_price: number; total_price: number }) => ({
+          .map((it: { food_item_id: string; food_name: string; quantity: number; unit_price: number; total_price: number; selected_customizations?: unknown[] }) => ({
             order_id: insertedOrder.id,
             food_item_id: it.food_item_id,
             food_name: it.food_name,
             quantity: it.quantity,
             unit_price: it.unit_price,
             total_price: it.total_price,
+            selected_customizations: it.selected_customizations || [],
           }));
 
         if (orderItems.length > 0) {

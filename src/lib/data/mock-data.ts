@@ -203,7 +203,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
       },
       {
         id: 'item-combo-3',
-        restaurant_id: 'millet-express',
+        restaurant_id: 'millet-main',
         category_name: 'Combo',
         name: 'Bajra Burger + Baked Wedges + Infusion Brew Combo',
         slug: 'bajra-burger-baked-wedges-infusion-brew-combo',
@@ -219,7 +219,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
       },
       {
         id: 'item-201',
-        restaurant_id: 'millet-express',
+        restaurant_id: 'millet-main',
         category_name: 'Snacks',
         name: 'Crispy Bajra & Sweet Corn Burger',
         slug: 'crispy-bajra-corn-burger',
@@ -234,7 +234,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
       },
       {
         id: 'item-202',
-        restaurant_id: 'millet-express',
+        restaurant_id: 'millet-main',
         category_name: 'Drinks',
         name: 'Green Vitality Cold-Pressed Detox',
         slug: 'green-vitality-detox-juice',
@@ -249,7 +249,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
       },
       {
         id: 'item-203',
-        restaurant_id: 'millet-express',
+        restaurant_id: 'millet-main',
         category_name: 'Snacks',
         name: 'Warm Ragi & Dark Jaggery Brownie',
         slug: 'warm-ragi-jaggery-brownie',
@@ -264,7 +264,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
       },
       {
         id: 'item-combo-4',
-        restaurant_id: 'millet-biryani',
+        restaurant_id: 'millet-main',
         category_name: 'Combo',
         name: 'Foxtail Dum Biryani + Salan + Warm Ragi Brownie Feast Combo',
         slug: 'foxtail-dum-biryani-salan-ragi-brownie-feast-combo',
@@ -280,7 +280,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
       },
       {
         id: 'item-combo-5',
-        restaurant_id: 'millet-biryani',
+        restaurant_id: 'millet-main',
         category_name: 'Combo',
         name: 'Comfort Kodo Khichdi + Spiced Buttermilk Combo',
         slug: 'comfort-kodo-khichdi-spiced-buttermilk-combo',
@@ -296,7 +296,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
       },
       {
         id: 'item-301',
-        restaurant_id: 'millet-biryani',
+        restaurant_id: 'millet-main',
         category_name: 'Non Veg',
         name: 'Slow Dum Foxtail Millet Chicken Biryani',
         slug: 'foxtail-millet-chicken-biryani',
@@ -312,7 +312,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
       },
       {
         id: 'item-302',
-        restaurant_id: 'millet-biryani',
+        restaurant_id: 'millet-main',
         category_name: 'Veg',
         name: 'Kodo Millet & Moong Comfort Khichdi',
         slug: 'kodo-millet-moong-khichdi',
@@ -327,7 +327,7 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
       },
       {
         id: 'item-303',
-        restaurant_id: 'millet-biryani',
+        restaurant_id: 'millet-main',
         category_name: 'Non Veg',
         name: 'Char-grilled Chicken & Ragi Seekh Wrap',
         slug: 'chicken-ragi-seekh-wrap',

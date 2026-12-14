@@ -1,11 +1,13 @@
 
+
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { FoodItem, CartItemOption } from '@/types/database';
 import { formatCurrency } from '@/lib/utils';
 import { useCart } from '@/lib/store/cart-store';
+import { useAuth } from '@/lib/store/auth-context';
 import ItemCustomizationModal from '@/components/ui/ItemCustomizationModal';
 import { Plus, Check, Star, Clock, Heart } from 'lucide-react';
 
@@ -14,11 +16,48 @@ interface FoodItemCardProps {
   restaurant: { id: string; name: string; delivery_fee: number };
 }
 
-export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
+export default function FoodItemCard({
+  item,
+  restaurant,
+}: FoodItemCardProps & { isPaused?: boolean }) {
   const { addItem, items } = useCart();
+  const { user } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const [liked, setLiked] = useState(false);
+  const favKey = `millet_favorite_items_${user?.id || 'guest'}`;
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(favKey);
+      if (raw) {
+        const ids = JSON.parse(raw) as string[];
+        setLiked(Array.isArray(ids) && ids.includes(item.id));
+      } else {
+        setLiked(false);
+      }
+    } catch {
+      setLiked(false);
+    }
+  }, [favKey, item.id]);
+
+  const toggleLiked = () => {
+    setLiked((prev) => {
+      const next = !prev;
+      try {
+        const raw = localStorage.getItem(favKey);
+        const current = raw ? (JSON.parse(raw) as string[]) : [];
+        const updated = next
+          ? Array.from(new Set([...current, item.id]))
+          : current.filter((id) => id !== item.id);
+        localStorage.setItem(favKey, JSON.stringify(updated));
+        window.dispatchEvent(new Event('millet-favorites-updated'));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const isSoldOut =
     item.is_available === false ||
@@ -90,14 +129,14 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
           {/* Top-Right Favorite Heart */}
           <button
             type="button"
-            onClick={() => setLiked((prev) => !prev)}
+            onClick={toggleLiked}
             aria-label={liked ? 'Remove from favorites' : 'Save to favorites'}
             className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 dark:bg-black/65 backdrop-blur-sm flex items-center justify-center shadow-sm hover:scale-105 transition-transform"
           >
             <Heart
               className={`w-4 h-4 transition-colors ${liked
-                  ? 'fill-[#F5C443] text-[#F5C443]'
-                  : 'text-noir-600 dark:text-noir-300'
+                ? 'fill-[#F5C443] text-[#F5C443]'
+                : 'text-noir-600 dark:text-noir-300'
                 }`}
             />
           </button>
@@ -170,8 +209,8 @@ export default function FoodItemCard({ item, restaurant }: FoodItemCardProps) {
               title={atMaxStock ? 'Max available stock in bag' : `Add ${item.name} to cart`}
               aria-label={`Add ${item.name} to cart`}
               className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-all ${atMaxStock
-                  ? 'bg-noir-200 text-noir-400 cursor-not-allowed'
-                  : justAdded
+                ? 'bg-noir-200 text-noir-400 cursor-not-allowed'
+                : justAdded
                   ? 'bg-emerald-600 text-white scale-105'
                   : 'bg-[#F5C443] hover:bg-[#eab32e] text-black hover:scale-105 active:scale-95'
                 }`}

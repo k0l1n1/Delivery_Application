@@ -211,16 +211,29 @@ export default function RestaurantOwnerDashboard() {
                       </div>
                     )}
 
-                    <div className="space-y-1">
-                      {order.items.map((i) => (
-                        <div key={i.id} className="text-xs flex items-center justify-between">
-                          <span className="font-semibold text-black">
-                            {i.quantity}x {i.food_name}
-                          </span>
-                          <span className="font-mono text-noir-600">{formatCurrency(i.total_price)}</span>
-                        </div>
-                      ))}
-                    </div>
+                      <div className="space-y-1">
+                        {order.items.map((i) => (
+                          <div key={i.id} className="text-xs flex items-center justify-between">
+                            <div>
+                              <span className="font-semibold text-black">
+                                {i.quantity}x {i.food_name}
+                              </span>
+                              {i.selected_customizations && i.selected_customizations.length > 0 && (
+                                <p className="text-[10px] text-noir-500">
+                                  {i.selected_customizations.map((c) => c.option_name).join(', ')}
+                                </p>
+                              )}
+                            </div>
+                            <span className="font-mono text-noir-600">{formatCurrency(i.total_price)}</span>
+                          </div>
+                        ))}
+                      </div>
+                      {order.customer_phone && (
+                        <p className="text-[11px] font-mono text-noir-500">
+                          Contact: {order.customer_phone}
+                          {order.alternate_phone ? ` • Alt: ${order.alternate_phone}` : ''}
+                        </p>
+                      )}
 
                     {order.special_instructions && (
                       <p className="text-xs text-noir-500 italic bg-noir-50 p-2 rounded-xl border border-noir-200">
@@ -367,7 +380,11 @@ export default function RestaurantOwnerDashboard() {
                     <div>
                       <span className="font-mono font-bold text-black">#{o.order_number}</span>
                       <p className="text-noir-500">
-                        {o.delivery_address.room_number}, {o.delivery_address.building_name}
+                        {isPickupOrder(o)
+                          ? `Pick up from Restaurant (${o.restaurant_name})`
+                          : [o.delivery_address.room_number, o.delivery_address.building_name]
+                              .filter(Boolean)
+                              .join(', ')}
                       </p>
                     </div>
                     <div className="text-right">

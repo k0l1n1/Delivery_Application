@@ -56,6 +56,7 @@ export default function AdminDashboard() {
     addDeliveryLocation,
     updateDeliveryLocationFee,
     removeDeliveryLocation,
+    getDeliveryFeeForLocation,
     addCoupon,
     updateCoupon,
     deleteCoupon,
@@ -97,13 +98,15 @@ export default function AdminDashboard() {
   const [newMinOrder, setNewMinOrder] = useState('100');
 
   // Outlet settings form state
-  const mainOutlet = restaurants[0];
-  const [outletName, setOutletName] = useState(mainOutlet?.name || '');
-  const [outletAddress, setOutletAddress] = useState(mainOutlet?.address || '');
-  const [outletFee, setOutletFee] = useState(String(Math.round((mainOutlet?.delivery_fee || 0) / 100)));
-  const [outletMinOrder, setOutletMinOrder] = useState(String(Math.round((mainOutlet?.minimum_order || 0) / 100)));
-  const [outletOpenTime, setOutletOpenTime] = useState(mainOutlet?.opening_time || '07:00 AM');
-  const [outletCloseTime, setOutletCloseTime] = useState(mainOutlet?.closing_time || '11:00 PM');
+  const [selectedOutletId, setSelectedOutletId] = useState<string>(restaurants[0]?.id || '');
+  const activeOutlet = restaurants.find((r) => r.id === selectedOutletId) || restaurants[0];
+  const mainOutlet = activeOutlet;
+  const [outletName, setOutletName] = useState(activeOutlet?.name || '');
+  const [outletAddress, setOutletAddress] = useState(activeOutlet?.address || '');
+  const [outletFee, setOutletFee] = useState(String(Math.round((activeOutlet?.delivery_fee || 0) / 100)));
+  const [outletMinOrder, setOutletMinOrder] = useState(String(Math.round((activeOutlet?.minimum_order || 0) / 100)));
+  const [outletOpenTime, setOutletOpenTime] = useState(activeOutlet?.opening_time || '07:00 AM');
+  const [outletCloseTime, setOutletCloseTime] = useState(activeOutlet?.closing_time || '11:00 PM');
   const [outletSaved, setOutletSaved] = useState(false);
 
   // Storefront settings form state
@@ -111,26 +114,24 @@ export default function AdminDashboard() {
   const [menuTitle, setMenuTitle] = useState(siteSettings.menuTitle);
   const [footerTagline, setFooterTagline] = useState(siteSettings.footerTagline);
   const [operatingHours, setOperatingHours] = useState(siteSettings.operatingHours);
-  const [announcementText, setAnnouncementText] = useState(siteSettings.announcementText || '');
   const [storefrontSaved, setStorefrontSaved] = useState(false);
 
   useEffect(() => {
-    if (mainOutlet) {
-      setOutletName(mainOutlet.name);
-      setOutletAddress(mainOutlet.address);
-      setOutletFee(String(Math.round((mainOutlet.delivery_fee || 0) / 100)));
-      setOutletMinOrder(String(Math.round((mainOutlet.minimum_order || 0) / 100)));
-      setOutletOpenTime(mainOutlet.opening_time || '07:00 AM');
-      setOutletCloseTime(mainOutlet.closing_time || '11:00 PM');
+    if (activeOutlet) {
+      setOutletName(activeOutlet.name);
+      setOutletAddress(activeOutlet.address);
+      setOutletFee(String(Math.round((activeOutlet.delivery_fee || 0) / 100)));
+      setOutletMinOrder(String(Math.round((activeOutlet.minimum_order || 0) / 100)));
+      setOutletOpenTime(activeOutlet.opening_time || '07:00 AM');
+      setOutletCloseTime(activeOutlet.closing_time || '11:00 PM');
     }
-  }, [mainOutlet]);
+  }, [activeOutlet]);
 
   useEffect(() => {
     setBrandName(siteSettings.brandName);
     setMenuTitle(siteSettings.menuTitle);
     setFooterTagline(siteSettings.footerTagline);
     setOperatingHours(siteSettings.operatingHours);
-    setAnnouncementText(siteSettings.announcementText || '');
   }, [siteSettings]);
 
   const totalRevenue = orders.reduce((acc, o) => acc + o.total_amount, 0);
@@ -284,7 +285,6 @@ export default function AdminDashboard() {
       menuTitle: menuTitle.trim() || 'Food Menu',
       footerTagline: footerTagline.trim(),
       operatingHours: operatingHours.trim(),
-      announcementText: announcementText.trim(),
     });
     setStorefrontSaved(true);
     setTimeout(() => setStorefrontSaved(false), 2000);
@@ -426,7 +426,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="bg-white rounded-2xl border border-[#E8E2D5] p-5 shadow-2xs space-y-1">
-                  <p className="text-xs font-mono uppercase text-noir-500">Total Deliveries</p>
+                  <p className="text-xs font-mono uppercase text-noir-500">Total Orders</p>
                   <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
                     {orders.length}
                   </p>
@@ -453,7 +453,7 @@ export default function AdminDashboard() {
                       return (
                         <Link
                           key={o.id}
-                          href={`/orders/${o.id}`}
+                          href={`/orders/${o.order_number}`}
                           className="py-2.5 flex items-center justify-between text-xs hover:opacity-80 transition-opacity"
                         >
                           <div>
@@ -779,13 +779,18 @@ export default function AdminDashboard() {
                     {restaurants.map((outlet) => (
                       <div
                         key={outlet.id}
-                        className="flex items-center justify-between p-3 rounded-2xl border border-noir-200 bg-noir-50"
+                        onClick={() => setSelectedOutletId(outlet.id)}
+                        className={`flex items-center justify-between p-3 rounded-2xl border cursor-pointer transition-colors ${
+                          outlet.id === activeOutlet?.id
+                            ? 'border-[#F5C443] bg-[#FAF8F3]'
+                            : 'border-noir-200 bg-noir-50 hover:border-noir-300'
+                        }`}
                       >
                         <div>
                           <p className="text-xs font-bold text-black">{outlet.name}</p>
                           <p className="text-[11px] text-noir-500">{outlet.address}</p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             onClick={() => updateOutlet(outlet.id, { is_active: !outlet.is_active })}
@@ -1052,7 +1057,7 @@ export default function AdminDashboard() {
                           <td className="p-4 text-noir-400 font-mono">{formatDate(o.created_at)}</td>
                           <td className="p-4">
                             <Link
-                              href={`/orders/${o.id}`}
+                              href={`/orders/${o.order_number}`}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black text-white text-[11px] font-semibold hover:bg-noir-800 transition-colors"
                             >
                               <span>Track</span>
@@ -1135,7 +1140,8 @@ export default function AdminDashboard() {
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {siteSettings.deliveryLocations.map((loc) => {
-                        const feePaise = siteSettings.locationFees?.[loc] ?? 0;
+                        const defaultOutletFee = activeOutlet?.delivery_fee ?? 0;
+                        const feePaise = getDeliveryFeeForLocation(loc, defaultOutletFee);
                         const feeRupees = Math.round(feePaise / 100);
                         return (
                           <div
@@ -1335,17 +1341,20 @@ export default function AdminDashboard() {
                     />
                   </div>
 
-                  <div>
-                    <label className="text-xs font-mono uppercase text-noir-500">
-                      Running Offer / Notification Message
-                    </label>
-                    <input
-                      type="text"
-                      value={announcementText}
-                      onChange={(e) => setAnnouncementText(e.target.value)}
-                      placeholder="Enter running offer or announcement text (leave empty to hide)"
-                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                    />
+                  <div className="p-4 rounded-2xl bg-[#FAF8F3] border border-[#E8E2D5] flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-[#1A1714]">Running Notification Banner</p>
+                      <p className="text-[11px] text-[#6B655D]">
+                        Manage scrolling offer &amp; update messages shown between the menu header and categories.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('announcements')}
+                      className="px-4 py-2 rounded-full bg-[#F5C443] text-[#1A1714] hover:bg-[#EAB32E] text-xs font-semibold transition-colors"
+                    >
+                      Manage Running Ticker →
+                    </button>
                   </div>
 
                   <div>
@@ -1472,18 +1481,6 @@ export default function AdminDashboard() {
               </div>
 
               <div>
-                <label className="text-xs font-mono uppercase text-noir-500">Item Count / Stock (Optional)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={itemStockCount}
-                  onChange={(e) => setItemStockCount(e.target.value)}
-                  placeholder="Leave empty for unlimited"
-                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
-                />
-              </div>
-
-              <div>
                 <label className="text-xs font-mono uppercase text-noir-500">Description</label>
                 <textarea
                   rows={2}
@@ -1582,18 +1579,6 @@ export default function AdminDashboard() {
                   value={newMinOrder}
                   onChange={(e) => setNewMinOrder(e.target.value)}
                   placeholder="100"
-                  className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-mono uppercase text-noir-500">Item Count / Stock (Optional)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={itemStockCount}
-                  onChange={(e) => setItemStockCount(e.target.value)}
-                  placeholder="Leave empty for unlimited"
                   className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
                 />
               </div>

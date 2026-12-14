@@ -174,14 +174,19 @@ export async function POST(req: NextRequest) {
       }
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({
-        data: rawPayload.category_name
-          ? { ...data, category_name: rawPayload.category_name }
-          : data,
+        data: {
+          ...data,
+          ...(rawPayload.category_name ? { category_name: rawPayload.category_name } : {}),
+          ...(rawPayload.stock_count !== undefined ? { stock_count: rawPayload.stock_count } : {}),
+        },
       });
     }
 
     if (action === 'delete') {
       if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+      if (table === 'food_items') {
+        await supabase.from('food_customizations').delete().eq('food_item_id', id).eq('name', '__stock__');
+      }
       const { error } = await supabase.from(table).delete().eq('id', id);
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
       return NextResponse.json({ deleted: true });

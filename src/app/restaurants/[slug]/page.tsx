@@ -36,6 +36,7 @@ export default function RestaurantDetailPage() {
     }
     return true;
   });
+  const isOutletPaused = restaurant.is_active === false;
 
   return (
     <div className="pb-24">
@@ -146,6 +147,11 @@ export default function RestaurantDetailPage() {
 
       {/* Menu List */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        {isOutletPaused && (
+          <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-mono">
+            This outlet is currently paused and not accepting new orders right now.
+          </div>
+        )}
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-bold text-black">
             {activeMenuTab === 'all' ? 'All Dishes' : activeMenuTab}
@@ -160,7 +166,7 @@ export default function RestaurantDetailPage() {
             {displayedItems.map((item) => (
               <FoodItemCard
                 key={item.id}
-                item={item}
+                item={isOutletPaused ? { ...item, is_available: false } : item}
                 restaurant={{
                   id: restaurant.id,
                   name: restaurant.name,

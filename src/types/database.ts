@@ -178,6 +178,7 @@ export interface Order {
   user_id: string;
   customer_name: string;
   customer_phone?: string;
+  alternate_phone?: string;
   student_roll_no?: string;
   restaurant_id: string;
   restaurant_name: string;

@@ -1,8 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Order, OrderStatus } from '@/types/database';
-import { MOCK_INITIAL_ORDERS } from '@/lib/data/mock-data';
 
 interface OrderContextType {
   orders: Order[];
@@ -16,8 +15,27 @@ const OrderContext = createContext<OrderContextType | undefined>(undefined);
 
 export function OrderProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const lastMutationAtRef = useRef<number>(0);
 
-  // Load orders from localStorage & hydrate from Supabase
+  const fetchLatestOrders = useCallback(() => {
+    const startedAt = Date.now();
+    fetch('/api/orders', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (lastMutationAtRef.current > startedAt) return;
+        if (json && Array.isArray(json.orders) && json.orders.length > 0) {
+          setOrders(json.orders);
+          try {
+            localStorage.setItem('millet_orders', JSON.stringify(json.orders));
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Load orders from localStorage & hydrate from Supabase + stay synced across tabs/devices
   useEffect(() => {
     try {
       const savedOrders = localStorage.getItem('millet_orders');
@@ -28,19 +46,45 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
 
-    fetch('/api/orders')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json && Array.isArray(json.orders) && json.orders.length > 0) {
-          setOrders(json.orders);
-          localStorage.setItem('millet_orders', JSON.stringify(json.orders));
+    fetchLatestOrders();
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'millet_orders' && e.newValue) {
+        try {
+          setOrders(JSON.parse(e.newValue));
+        } catch {
+          // ignore
         }
-      })
-      .catch(() => {});
-  }, []);
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchLatestOrders();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchLatestOrders();
+      }
+    }, 8000);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      clearInterval(interval);
+    };
+  }, [fetchLatestOrders]);
 
   // Save orders to localStorage
   const saveOrders = (updated: Order[]) => {
+    lastMutationAtRef.current = Date.now();
     setOrders(updated);
     try {
       localStorage.setItem('millet_orders', JSON.stringify(updated));

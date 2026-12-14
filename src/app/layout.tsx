@@ -29,15 +29,15 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col bg-[#FAF8F3] text-[#1A1714] transition-colors duration-200 selection:bg-[#F5C443] selection:text-[#1A1714]">
         <ThemeProvider>
           <AuthProvider>
-            <CartProvider>
-              <MenuProvider>
+            <MenuProvider>
+              <CartProvider>
                 <OrderProvider>
                   <Navbar />
                   <main className="flex-1 w-full">{children}</main>
                   <Footer />
                 </OrderProvider>
-              </MenuProvider>
-            </CartProvider>
+              </CartProvider>
+            </MenuProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

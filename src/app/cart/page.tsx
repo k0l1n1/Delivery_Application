@@ -22,6 +22,7 @@ import {
 export default function CartPage() {
   const {
     items,
+    restaurantId,
     restaurantName,
     subtotal,
     deliveryFee,
@@ -36,7 +37,7 @@ export default function CartPage() {
     removeCoupon,
   } = useCart();
   const { user, addresses } = useAuth();
-  const { restaurants, siteSettings, getDeliveryFeeForLocation } = useMenu();
+  const { restaurants, coupons, siteSettings, getDeliveryFeeForLocation } = useMenu();
   const savedAddr = addresses[0];
   const validSavedLoc =
     savedAddr && siteSettings.deliveryLocations.includes(savedAddr.building_name)
@@ -49,6 +50,24 @@ export default function CartPage() {
   const liveItemsMap = new Map(
     restaurants.flatMap((r) => r.items || []).map((fi) => [fi.id, fi])
   );
+  const liveRestaurant = restaurants.find((r) => r.id === restaurantId);
+  const isOutletPaused = liveRestaurant?.is_active === false;
+  const activeCoupons = coupons.filter((c) => c.is_active);
+  const hasCartIssues =
+    isOutletPaused ||
+    items.some((item) => {
+      const liveItem = liveItemsMap.get(item.food_item_id);
+      if (!liveItem) return restaurants.some((r) => (r.items || []).length > 0);
+      if (liveItem.is_available === false) return true;
+      if (
+        liveItem.stock_count !== undefined &&
+        liveItem.stock_count !== null &&
+        (liveItem.stock_count <= 0 || item.quantity > liveItem.stock_count)
+      ) {
+        return true;
+      }
+      return false;
+    });
 
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -118,7 +137,22 @@ export default function CartPage() {
         {/* Left: Item list */}
         <div className="lg:col-span-7 space-y-4">
           <div className="divide-y divide-noir-100 dark:divide-noir-800 bg-white dark:bg-noir-900 rounded-3xl border border-noir-200 dark:border-noir-800 shadow-subtle p-6 space-y-4">
-            {items.map((item) => (
+            {items.map((item) => {
+              const liveItem = liveItemsMap.get(item.food_item_id);
+              const catalogLoaded = restaurants.some((r) => (r.items || []).length > 0);
+              const itemRemoved = catalogLoaded && !liveItem;
+              const itemSoldOut =
+                liveItem?.is_available === false ||
+                (liveItem?.stock_count !== undefined &&
+                  liveItem?.stock_count !== null &&
+                  liveItem.stock_count <= 0);
+              const overStock =
+                liveItem?.stock_count !== undefined &&
+                liveItem?.stock_count !== null &&
+                liveItem.stock_count > 0 &&
+                item.quantity > liveItem.stock_count;
+
+              return (
               <div key={item.id} className="pt-4 first:pt-0 flex gap-4 items-start">
                 <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-noir-100 dark:bg-noir-800 flex-shrink-0">
                   <Image src={item.image_url} alt={item.name} fill className="object-cover" sizes="80px" />
@@ -126,7 +160,19 @@ export default function CartPage() {
 
                 <div className="flex-1 space-y-1">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-bold text-sm text-black dark:text-white">{item.name}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-bold text-sm text-black dark:text-white">{item.name}</h3>
+                      {(itemSoldOut || itemRemoved) && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-mono uppercase font-bold">
+                          {itemRemoved ? 'Unavailable' : 'Sold Out'}
+                        </span>
+                      )}
+                      {overStock && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-mono font-bold">
+                          Only {liveItem?.stock_count} left
+                        </span>
+                      )}
+                    </div>
                     <button
                       onClick={() => removeItem(item.id)}
                       className="text-noir-400 hover:text-red-600 p-1 transition-colors"
@@ -193,7 +239,8 @@ export default function CartPage() {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="p-4 rounded-2xl bg-white dark:bg-[#121215] border border-noir-200 dark:border-noir-800 flex items-center justify-between gap-4">
@@ -270,8 +317,40 @@ export default function CartPage() {
             )}
 
             {!appliedCoupon && (
-              <div className="pt-2 border-t border-noir-100 dark:border-noir-800 text-[11px] text-noir-500 dark:text-noir-400 font-mono">
-                No current discounts available
+              <div className="pt-2 border-t border-noir-100 dark:border-noir-800 space-y-2">
+                {activeCoupons.length > 0 ? (
+                  <>
+                    <p className="text-[11px] text-noir-500 font-mono">Available promo codes:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {activeCoupons.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            const res = applyCoupon(c.code);
+                            if (res.success) {
+                              setCouponError(null);
+                              setCouponSuccess(res.message);
+                            } else {
+                              setCouponSuccess(null);
+                              setCouponError(res.message);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl border border-[#E8E2D5] bg-[#FAF8F3] hover:border-[#F5C443] text-left transition-colors"
+                        >
+                          <span className="font-mono font-bold text-[11px] text-[#1A1714]">{c.code}</span>
+                          <span className="text-[10px] text-[#6B655D] ml-1.5">
+                            ({c.discount_type === 'percentage' ? `${c.discount_value}% OFF` : `₹${Math.round(c.discount_value / 100)} OFF`})
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-noir-500 dark:text-noir-400 font-mono">
+                    No active promo codes right now
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -314,14 +393,32 @@ export default function CartPage() {
               </div>
             </div>
 
+            {hasCartIssues && (
+              <div className="p-3 rounded-2xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-mono">
+                {isOutletPaused
+                  ? `${restaurantName || 'This outlet'} is temporarily paused right now.`
+                  : 'Please remove sold-out dishes or reduce quantities to match available stock before checkout.'}
+              </div>
+            )}
+
             {user ? (
-              <Link
-                href="/checkout"
-                className="w-full py-4 rounded-full bg-black text-white dark:bg-white dark:text-black hover:bg-noir-800 dark:hover:bg-noir-200 transition-colors text-xs font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm"
-              >
-                <span>Proceed to Checkout</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              hasCartIssues ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full py-4 rounded-full bg-noir-200 text-noir-500 cursor-not-allowed text-xs font-semibold tracking-wide flex items-center justify-center gap-2"
+                >
+                  <span>Resolve Unavailable Items to Checkout</span>
+                </button>
+              ) : (
+                <Link
+                  href="/checkout"
+                  className="w-full py-4 rounded-full bg-black text-white dark:bg-white dark:text-black hover:bg-noir-800 dark:hover:bg-noir-200 transition-colors text-xs font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <span>Proceed to Checkout</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              )
             ) : (
               <div className="space-y-2">
                 <Link

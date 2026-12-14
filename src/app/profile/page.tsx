@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useCart } from '@/lib/store/cart-store';
 import { useMenu } from '@/lib/store/menu-store';
+import FoodItemCard from '@/components/restaurant/FoodItemCard';
 import { formatCurrency, formatDate, isPickupOrder } from '@/lib/utils';
 import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
 import {
@@ -40,6 +41,40 @@ export default function ProfilePage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [newBuilding, setNewBuilding] = useState(deliveryLocations[0] || '');
+  const [favoriteItemIds, setFavoriteItemIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setFavoriteItemIds([]);
+      return;
+    }
+    const loadFavs = () => {
+      try {
+        const raw = localStorage.getItem(`millet_favorite_items_${user.id}`);
+        setFavoriteItemIds(raw ? (JSON.parse(raw) as string[]) : []);
+      } catch {
+        setFavoriteItemIds([]);
+      }
+    };
+    loadFavs();
+    window.addEventListener('millet-favorites-updated', loadFavs);
+    window.addEventListener('storage', loadFavs);
+    return () => {
+      window.removeEventListener('millet-favorites-updated', loadFavs);
+      window.removeEventListener('storage', loadFavs);
+    };
+  }, [user?.id]);
+
+  const favoriteDishes = (restaurants.length > 0 ? restaurants : MOCK_RESTAURANTS)
+    .filter((r) => r.is_active !== false)
+    .flatMap((r) =>
+      (r.items || [])
+        .filter((i) => favoriteItemIds.includes(i.id))
+        .map((item) => ({
+          item,
+          restaurant: { id: r.id, name: r.name, delivery_fee: r.delivery_fee },
+        }))
+    );
 
   if (!user) {
     return (
@@ -237,7 +272,13 @@ export default function ProfilePage() {
                       </>
                     ) : (
                       <>
-                        Delivered to: <strong className="text-black">{order.delivery_address.room_number || 'Desk'}</strong>, {order.delivery_address.building_name}
+                        Delivered to:{' '}
+                        {order.delivery_address.room_number ? (
+                          <>
+                            <strong className="text-black">{order.delivery_address.room_number}</strong>,{' '}
+                          </>
+                        ) : null}
+                        <strong className="text-black">{order.delivery_address.building_name}</strong>
                       </>
                     )}
                   </p>
@@ -258,7 +299,7 @@ export default function ProfilePage() {
                     <span>Reorder</span>
                   </button>
                   <Link
-                    href={`/orders/${order.id}`}
+                    href={`/orders/${order.order_number}`}
                     className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
                   >
                     <span>Track Order</span>
@@ -343,28 +384,46 @@ export default function ProfilePage() {
       )}
 
       {activeTab === 'favorites' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {(restaurants.length > 0 ? restaurants : MOCK_RESTAURANTS).slice(0, 2).map((r) => (
-            <div
-              key={r.id}
-              className="bg-white rounded-2xl border border-noir-200 p-4 flex gap-4 items-center shadow-subtle"
-            >
-              <div className="w-20 h-20 rounded-xl overflow-hidden relative flex-shrink-0">
-                <img src={r.cover_image} alt={r.name} className="w-full h-full object-cover" />
+        <div className="space-y-6">
+          {favoriteDishes.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="font-bold text-sm text-black">Saved Dishes ({favoriteDishes.length})</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                {favoriteDishes.map(({ item, restaurant }) => (
+                  <FoodItemCard key={item.id} item={item} restaurant={restaurant} />
+                ))}
               </div>
-              <div className="flex-1 space-y-1">
-                <h4 className="font-bold text-sm">{r.name}</h4>
-                <p className="text-xs text-noir-500">{r.cuisines.join(' • ')}</p>
-                <p className="text-xs font-mono font-bold">{r.rating}★ ({r.rating_count} reviews)</p>
-              </div>
-              <Link
-                href={`/restaurants/${r.slug}`}
-                className="px-3 py-1.5 rounded-full bg-black text-white text-xs font-semibold"
-              >
-                Order
-              </Link>
             </div>
-          ))}
+          )}
+
+          <div className="space-y-3">
+            <h3 className="font-bold text-sm text-black">Active Outlets</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {(restaurants.length > 0 ? restaurants : MOCK_RESTAURANTS)
+                .filter((r) => r.is_active !== false)
+                .map((r) => (
+                  <div
+                    key={r.id}
+                    className="bg-white rounded-2xl border border-noir-200 p-4 flex gap-4 items-center shadow-subtle"
+                  >
+                    <div className="w-20 h-20 rounded-xl overflow-hidden relative flex-shrink-0">
+                      <img src={r.cover_image} alt={r.name} className="w-full h-full object-cover" />
+                    </div>
+                    <div className="flex-1 space-y-1">
+                      <h4 className="font-bold text-sm">{r.name}</h4>
+                      <p className="text-xs text-noir-500">{r.cuisines.join(' • ')}</p>
+                      <p className="text-xs font-mono font-bold">{r.rating}★ ({r.rating_count} reviews)</p>
+                    </div>
+                    <Link
+                      href={`/restaurants/${r.slug}`}
+                      className="px-3 py-1.5 rounded-full bg-black text-white text-xs font-semibold"
+                    >
+                      Order
+                    </Link>
+                  </div>
+                ))}
+            </div>
+          </div>
         </div>
       )}
 
@@ -382,7 +441,8 @@ export default function ProfilePage() {
                   className="w-full mt-1 p-3 rounded-xl border border-noir-300 text-xs bg-white"
                 >
                   {deliveryLocations.map((b) => {
-                    const fee = getDeliveryFeeForLocation(b, 0);
+                    const defaultFee = restaurants[0]?.delivery_fee ?? 0;
+                    const fee = getDeliveryFeeForLocation(b, defaultFee);
                     return (
                       <option key={b} value={b}>
                         {b} — {fee === 0 ? 'Free Delivery' : `₹${Math.round(fee / 100)}`}

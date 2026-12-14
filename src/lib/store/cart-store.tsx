@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { CartItem, CartItemOption, FoodItem, Coupon } from '@/types/database';
 import { MOCK_COUPONS } from '@/lib/data/mock-data';
+import { useMenu } from '@/lib/store/menu-store';
 
 interface CartContextType {
   items: CartItem[];
@@ -32,6 +33,7 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { restaurants, coupons } = useMenu();
   const [items, setItems] = useState<CartItem[]>([]);
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [restaurantName, setRestaurantName] = useState<string | null>(null);
@@ -47,13 +49,93 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setItems(parsed.items || []);
         setRestaurantId(parsed.restaurantId || null);
         setRestaurantName(parsed.restaurantName || null);
-        setRestaurantDeliveryFee(parsed.restaurantDeliveryFee || 4900);
+        setRestaurantDeliveryFee(
+          typeof parsed.restaurantDeliveryFee === 'number' ? parsed.restaurantDeliveryFee : 1000
+        );
         setAppliedCoupon(parsed.appliedCoupon || null);
       }
     } catch {
       // ignore
     }
   }, []);
+
+  // Keep cart outlet info, prices, and stock caps synced with live Admin changes
+  useEffect(() => {
+    if (!restaurants || restaurants.length === 0) return;
+
+    if (restaurantId) {
+      const liveRest = restaurants.find((r) => r.id === restaurantId);
+      if (liveRest) {
+        if (liveRest.name !== restaurantName) {
+          setRestaurantName(liveRest.name);
+        }
+        const liveFee = liveRest.delivery_fee ?? 0;
+        if (liveFee !== restaurantDeliveryFee) {
+          setRestaurantDeliveryFee(liveFee);
+        }
+      }
+    }
+
+    const liveItemsMap = new Map<string, FoodItem>();
+    restaurants.forEach((r) => (r.items || []).forEach((it) => liveItemsMap.set(it.id, it)));
+    if (liveItemsMap.size === 0 || items.length === 0) return;
+
+    let changed = false;
+    const syncedItems = items.map((cartItem) => {
+      const liveItem = liveItemsMap.get(cartItem.food_item_id);
+      if (!liveItem) return cartItem;
+
+      const optionsTotal = cartItem.selected_customizations.reduce(
+        (acc, opt) => acc + opt.price_in_paise,
+        0
+      );
+      const nextUnitPrice = liveItem.price + optionsTotal;
+      const nextMaxStock = liveItem.stock_count ?? null;
+      const nextTotalPrice = nextUnitPrice * cartItem.quantity;
+
+      if (
+        cartItem.name !== liveItem.name ||
+        cartItem.image_url !== liveItem.image_url ||
+        cartItem.base_price !== liveItem.price ||
+        cartItem.unit_price !== nextUnitPrice ||
+        cartItem.total_price !== nextTotalPrice ||
+        cartItem.max_stock !== nextMaxStock
+      ) {
+        changed = true;
+        return {
+          ...cartItem,
+          name: liveItem.name,
+          image_url: liveItem.image_url,
+          base_price: liveItem.price,
+          unit_price: nextUnitPrice,
+          max_stock: nextMaxStock,
+          total_price: nextTotalPrice,
+        };
+      }
+      return cartItem;
+    });
+
+    if (changed) {
+      setItems(syncedItems);
+    }
+  }, [restaurants, restaurantId, restaurantName, restaurantDeliveryFee, items]);
+
+  // Keep applied coupon synced with Admin coupon edits / toggles / deletions
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    const liveCoupon = coupons.find((c) => c.id === appliedCoupon.id || c.code === appliedCoupon.code);
+    if (coupons.length > 0 && (!liveCoupon || !liveCoupon.is_active)) {
+      setAppliedCoupon(null);
+    } else if (
+      liveCoupon &&
+      (liveCoupon.discount_value !== appliedCoupon.discount_value ||
+        liveCoupon.discount_type !== appliedCoupon.discount_type ||
+        liveCoupon.min_order_amount !== appliedCoupon.min_order_amount ||
+        liveCoupon.description !== appliedCoupon.description)
+    ) {
+      setAppliedCoupon(liveCoupon);
+    }
+  }, [coupons, appliedCoupon]);
 
   // Persist cart
   useEffect(() => {
@@ -90,7 +172,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     setRestaurantId(restaurant.id);
     setRestaurantName(restaurant.name);
-    setRestaurantDeliveryFee(restaurant.delivery_fee || 4900);
+    setRestaurantDeliveryFee(restaurant.delivery_fee ?? 0);
 
     // Calculate item unit price with customizations
     const optionsTotal = customizations.reduce((acc, opt) => acc + opt.price_in_paise, 0);
@@ -226,15 +308,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const applyCoupon = (code: string) => {
     const formatted = code.trim().toUpperCase();
-    let availableCoupons = MOCK_COUPONS;
-    try {
-      const saved = localStorage.getItem('millet_menu_coupons');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) availableCoupons = parsed;
+    let availableCoupons = coupons.length > 0 ? coupons : MOCK_COUPONS;
+    if (coupons.length === 0) {
+      try {
+        const saved = localStorage.getItem('millet_menu_coupons');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) availableCoupons = parsed;
+        }
+      } catch {
+        // Fallback to MOCK_COUPONS
       }
-    } catch {
-      // Fallback to MOCK_COUPONS
     }
 
     const coupon = availableCoupons.find((c) => c.code === formatted && c.is_active);

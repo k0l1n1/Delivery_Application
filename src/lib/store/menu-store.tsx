@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Restaurant, FoodItem, Coupon } from '@/types/database';
 import { MOCK_RESTAURANTS, MOCK_COUPONS, DELIVERY_LOCATIONS } from '@/lib/data/mock-data';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -70,6 +70,96 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   const [restaurants, setRestaurants] = useState<Restaurant[]>(MOCK_RESTAURANTS);
   const [coupons, setCoupons] = useState<Coupon[]>(MOCK_COUPONS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const lastMutationAtRef = useRef<number>(0);
+
+  const fetchLatestFromBackend = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const client = supabase;
+    try {
+      const requestStartedAt = Date.now();
+      const [
+        { data: restData },
+        { data: itemData },
+        { data: catData },
+        { data: stockCustData },
+        { data: couponData },
+        settingsRes,
+      ] = await Promise.all([
+        client.from('restaurants').select('*').order('created_at', { ascending: true }),
+        client.from('food_items').select('*').order('created_at', { ascending: false }),
+        client.from('food_categories').select('id, name, slug'),
+        client.from('food_customizations').select('food_item_id, options').eq('name', '__stock__'),
+        client.from('coupons').select('*').order('created_at', { ascending: false }),
+        fetch('/api/admin/settings', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+
+      // Ignore stale responses if a local admin edit just happened
+      if (lastMutationAtRef.current > requestStartedAt) return;
+
+      if (settingsRes?.settings) {
+        const merged = {
+          ...DEFAULT_SITE_SETTINGS,
+          ...settingsRes.settings,
+          locationFees: settingsRes.settings.locationFees || {},
+        };
+        setSiteSettings(merged);
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
+      }
+
+      const catMap = new Map<string, string>(
+        (catData || [])
+          .filter((c: { slug?: string }) => c.slug !== '__site_settings__')
+          .map((c: { id: string; name: string }) => [c.id, c.name])
+      );
+
+      if (restData && restData.length > 0) {
+        const stockMap = new Map<string, number | null>();
+        (stockCustData || []).forEach(
+          (sc: { food_item_id: string; options?: { stock_count?: number }[] }) => {
+            const val = sc.options?.[0]?.stock_count;
+            if (val !== undefined) stockMap.set(sc.food_item_id, val);
+          }
+        );
+
+        const hydrated: Restaurant[] = restData.map((r: Restaurant) => ({
+          ...r,
+          items: (itemData || [])
+            .filter((item: FoodItem) => item.restaurant_id === r.id)
+            .map((item: FoodItem) => {
+              const stockCount =
+                item.stock_count !== undefined
+                  ? item.stock_count
+                  : stockMap.has(item.id)
+                  ? stockMap.get(item.id)!
+                  : null;
+              return {
+                ...item,
+                stock_count: stockCount,
+                is_available:
+                  stockCount !== undefined && stockCount !== null && stockCount <= 0
+                    ? false
+                    : item.is_available,
+                category_name:
+                  item.category_name ||
+                  (item.category_id ? catMap.get(item.category_id) : undefined) ||
+                  (item.is_popular ? 'Combo' : item.is_veg ? 'Veg' : 'Non Veg'),
+              };
+            }),
+        }));
+        setRestaurants(hydrated);
+        localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(hydrated));
+      }
+
+      if (Array.isArray(couponData)) {
+        setCoupons(couponData as Coupon[]);
+        localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(couponData));
+      }
+    } catch {
+      // Keep localStorage fallback on network error
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -77,15 +167,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       if (savedRestaurants) {
         const parsed = JSON.parse(savedRestaurants);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          if (parsed.length > 1) {
-            // Consolidate legacy multi-outlet cache into the single MILLET CAFE outlet
-            const allItems = parsed.flatMap((r: Restaurant) => r.items || []);
-            const single = [{ ...parsed[0], items: allItems }];
-            setRestaurants(single);
-            localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(single));
-          } else {
-            setRestaurants(parsed);
-          }
+          setRestaurants(parsed);
         }
       }
       const savedCoupons = localStorage.getItem(COUPONS_STORAGE_KEY);
@@ -106,96 +188,59 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       // Fallback to defaults
     }
 
-    if (isSupabaseConfigured && supabase) {
-      (async () => {
-        try {
-          const [{ data: restData }, { data: itemData }, { data: catData }, { data: stockCustData }, { data: couponData }, settingsRes] = await Promise.all([
-            supabase.from('restaurants').select('*').order('created_at', { ascending: true }),
-            supabase.from('food_items').select('*').order('created_at', { ascending: false }),
-            supabase.from('food_categories').select('id, name, slug'),
-            supabase.from('food_customizations').select('food_item_id, options').eq('name', '__stock__'),
-            supabase.from('coupons').select('*').order('created_at', { ascending: false }),
-            fetch('/api/admin/settings').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-          ]);
+    fetchLatestFromBackend();
 
-          if (settingsRes?.settings) {
-            const merged = {
-              ...DEFAULT_SITE_SETTINGS,
-              ...settingsRes.settings,
-              locationFees: settingsRes.settings.locationFees || {},
-            };
-            setSiteSettings(merged);
-            localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
+    const handleStorage = (e: StorageEvent) => {
+      try {
+        if (e.key === RESTAURANTS_STORAGE_KEY && e.newValue) {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed) && parsed.length > 0) setRestaurants(parsed);
+        } else if (e.key === COUPONS_STORAGE_KEY && e.newValue) {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) setCoupons(parsed);
+        } else if (e.key === SETTINGS_STORAGE_KEY && e.newValue) {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && typeof parsed === 'object') {
+            setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...parsed });
           }
-
-          const catMap = new Map<string, string>(
-            (catData || [])
-              .filter((c: { slug?: string }) => c.slug !== '__site_settings__')
-              .map((c: { id: string; name: string }) => [c.id, c.name])
-          );
-
-          if (restData && restData.length > 0) {
-            const stockMap = new Map<string, number | null | undefined>();
-            try {
-              const cachedRaw = localStorage.getItem(RESTAURANTS_STORAGE_KEY);
-              if (cachedRaw) {
-                const cachedList = JSON.parse(cachedRaw) as Restaurant[];
-                cachedList.forEach((cr) =>
-                  (cr.items || []).forEach((ci) => {
-                    if (ci.stock_count !== undefined) stockMap.set(ci.id, ci.stock_count);
-                  })
-                );
-              }
-            } catch {
-              // ignore
-            }
-            (stockCustData || []).forEach((sc: { food_item_id: string; options?: { stock_count?: number }[] }) => {
-              const val = sc.options?.[0]?.stock_count;
-              if (val !== undefined) stockMap.set(sc.food_item_id, val);
-            });
-
-            const hydrated: Restaurant[] = restData.map((r: Restaurant) => ({
-              ...r,
-              items: (itemData || [])
-                .filter((item: FoodItem) => item.restaurant_id === r.id)
-                .map((item: FoodItem) => {
-                  const stockCount =
-                    item.stock_count !== undefined ? item.stock_count : stockMap.get(item.id);
-                  return {
-                    ...item,
-                    stock_count: stockCount,
-                    is_available:
-                      stockCount !== undefined && stockCount !== null && stockCount <= 0
-                        ? false
-                        : item.is_available,
-                    category_name:
-                      item.category_name ||
-                      (item.category_id ? catMap.get(item.category_id) : undefined) ||
-                      (item.is_popular ? 'Combo' : item.is_veg ? 'Veg' : 'Non Veg'),
-                  };
-                }),
-            }));
-            setRestaurants(hydrated);
-            localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(hydrated));
-          }
-
-          if (Array.isArray(couponData)) {
-            setCoupons(couponData as Coupon[]);
-            localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(couponData));
-          }
-        } catch {
-          // Keep localStorage fallback on network error
         }
-      })();
-    }
-  }, []);
+      } catch {
+        // ignore
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchLatestFromBackend();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchLatestFromBackend();
+      }
+    }, 10000);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      clearInterval(interval);
+    };
+  }, [fetchLatestFromBackend]);
 
   const persistRestaurants = (updated: Restaurant[]) => {
+    lastMutationAtRef.current = Date.now();
     setRestaurants(updated);
     localStorage.setItem(RESTAURANTS_STORAGE_KEY, JSON.stringify(updated));
   };
 
   const persistCoupons = (updated: Coupon[]) => {
+    lastMutationAtRef.current = Date.now();
     setCoupons(updated);
     localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(updated));
   };
@@ -263,15 +308,30 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateMenuItem = (id: string, updates: Partial<FoodItem>) => {
+    let resolvedUpdates: Partial<FoodItem> = { ...updates };
+    const currentItem = restaurants.flatMap((r) => r.items || []).find((i) => i.id === id);
+
+    // If re-enabling availability when stock_count was depleted to 0, restore unlimited stock so customer view updates
+    if (
+      resolvedUpdates.is_available === true &&
+      resolvedUpdates.stock_count === undefined &&
+      currentItem &&
+      currentItem.stock_count !== undefined &&
+      currentItem.stock_count !== null &&
+      currentItem.stock_count <= 0
+    ) {
+      resolvedUpdates = { ...resolvedUpdates, stock_count: null };
+    }
+
     const updated = restaurants.map((r) => ({
       ...r,
       items: (r.items || []).map((item) =>
-        item.id === id ? { ...item, ...updates } : item
+        item.id === id ? { ...item, ...resolvedUpdates } : item
       ),
     }));
     persistRestaurants(updated);
 
-    syncAdminDb('food_items', 'update', id, updates as Record<string, unknown>);
+    syncAdminDb('food_items', 'update', id, resolvedUpdates as Record<string, unknown>);
   };
 
   const deleteMenuItem = (id: string) => {
@@ -382,6 +442,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   };
 
   const persistSiteSettings = (updated: SiteSettings) => {
+    lastMutationAtRef.current = Date.now();
     setSiteSettings(updated);
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(updated));
     if (isSupabaseConfigured) {

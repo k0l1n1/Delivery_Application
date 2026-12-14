@@ -41,8 +41,9 @@ export default function CheckoutPage() {
   } = useCart();
   const { addresses, setSingleAddress, user, isLoading: authLoading } = useAuth();
   const { createOrder } = useOrders();
-  const { siteSettings, decrementStock, getDeliveryFeeForLocation } = useMenu();
+  const { restaurants, siteSettings, decrementStock, getDeliveryFeeForLocation } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
+  const liveRestaurant = restaurants.find((r) => r.id === restaurantId);
 
   const [customerName, setCustomerName] = useState(user?.full_name || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
@@ -56,7 +57,12 @@ export default function CheckoutPage() {
   const [studentRoll, setStudentRoll] = useState(user?.roll_number || '');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isAddAddressModalOpen, setIsAddAddressModalOpen] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ address?: string; name?: string; phone?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{
+    address?: string;
+    name?: string;
+    phone?: string;
+    alternatePhone?: string;
+  }>({});
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const addressSectionRef = useRef<HTMLDivElement>(null);
@@ -176,7 +182,45 @@ export default function CheckoutPage() {
   };
 
   const handlePlaceOrder = async () => {
-    const errors: { address?: string; name?: string; phone?: string } = {};
+    if (liveRestaurant?.is_active === false) {
+      setCheckoutError(`${liveRestaurant.name} is temporarily paused and not accepting new orders.`);
+      return;
+    }
+
+    const liveItemsMap = new Map(
+      restaurants.flatMap((r) => r.items || []).map((fi) => [fi.id, fi])
+    );
+    const catalogLoaded = restaurants.some((r) => (r.items || []).length > 0);
+    for (const cartItem of items) {
+      const liveItem = liveItemsMap.get(cartItem.food_item_id);
+      if (catalogLoaded && !liveItem) {
+        setCheckoutError(`"${cartItem.name}" is no longer available on the menu. Please remove it from your bag.`);
+        return;
+      }
+      if (
+        liveItem &&
+        (liveItem.is_available === false ||
+          (liveItem.stock_count !== undefined &&
+            liveItem.stock_count !== null &&
+            liveItem.stock_count < cartItem.quantity))
+      ) {
+        setCheckoutError(
+          liveItem.is_available === false || (liveItem.stock_count ?? 0) <= 0
+            ? `"${cartItem.name}" is sold out. Please remove it from your bag.`
+            : `Only ${liveItem.stock_count} left for "${cartItem.name}". Please adjust quantity in your bag.`
+        );
+        return;
+      }
+    }
+
+    if (liveRestaurant?.minimum_order && subtotal < liveRestaurant.minimum_order) {
+      setCheckoutError(
+        `Minimum order amount for ${liveRestaurant.name} is ${formatCurrency(liveRestaurant.minimum_order)}.`
+      );
+      return;
+    }
+
+    const errors: { address?: string; name?: string; phone?: string; alternatePhone?: string } = {};
     if (fulfillmentType === 'delivery' && !selectedAddress) {
       errors.address = 'Please select or add a delivery location.';
     }
@@ -186,6 +230,12 @@ export default function CheckoutPage() {
     const phoneCheck = validatePhoneNumber(customerPhone);
     if (!phoneCheck.valid) {
       errors.phone = phoneCheck.error;
+    }
+    if (alternatePhone.trim()) {
+      const altCheck = validatePhoneNumber(alternatePhone);
+      if (!altCheck.valid) {
+        errors.alternatePhone = altCheck.error;
+      }
     }
 
     if (Object.keys(errors).length > 0) {
@@ -296,6 +346,7 @@ export default function CheckoutPage() {
       user_id: user?.id || 'guest-user',
       customer_name: customerName || user?.full_name || 'Customer',
       customer_phone: customerPhone || user?.phone || '',
+      alternate_phone: alternatePhone.trim() || undefined,
       student_roll_no: studentRoll,
       restaurant_id: restaurantId || 'millet-main',
       restaurant_name: restaurantName || 'MILLET CAFE – Central Hub',
@@ -341,14 +392,16 @@ export default function CheckoutPage() {
     );
 
     clearCart();
-    router.push(`/orders/${order.id}`);
+    router.push(`/orders/${order.order_number}`);
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       <div>
         <span className="text-xs font-mono uppercase tracking-widest text-noir-500">Order Checkout</span>
-        <h1 className="text-3xl font-extrabold tracking-tight text-black mt-1">Confirm Delivery</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-black mt-1">
+          {fulfillmentType === 'pickup' ? 'Confirm Pickup' : 'Confirm Delivery'}
+        </h1>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -557,10 +610,25 @@ export default function CheckoutPage() {
                   <input
                     type="tel"
                     value={alternatePhone}
-                    onChange={(e) => setAlternatePhone(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setAlternatePhone(val);
+                      if (fieldErrors.alternatePhone) {
+                        if (!val.trim() || validatePhoneNumber(val).valid) {
+                          setFieldErrors((prev) => ({ ...prev, alternatePhone: undefined }));
+                        }
+                      }
+                    }}
                     placeholder="Optional backup number"
-                    className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                    className={`w-full mt-1 p-2.5 rounded-xl border text-xs font-mono ${
+                      fieldErrors.alternatePhone ? '!border-red-500' : 'border-noir-300'
+                    }`}
                   />
+                  {fieldErrors.alternatePhone && (
+                    <p className="text-[11px] font-mono text-red-600 mt-1">
+                      {fieldErrors.alternatePhone}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -577,12 +645,18 @@ export default function CheckoutPage() {
 
               <div>
                 <label className="text-xs font-mono uppercase text-noir-500">
-                  Delivery Instructions (Optional)
+                  {fulfillmentType === 'pickup'
+                    ? 'Pickup Instructions (Optional)'
+                    : 'Delivery Instructions (Optional)'}
                 </label>
                 <textarea
                   value={deliveryInstructions}
                   onChange={(e) => setDeliveryInstructions(e.target.value)}
-                  placeholder="Special instructions for the delivery courier..."
+                  placeholder={
+                    fulfillmentType === 'pickup'
+                      ? 'Special instructions for kitchen pickup...'
+                      : 'Special instructions for the delivery courier...'
+                  }
                   rows={2}
                   className="w-full mt-1 p-3 rounded-2xl border border-noir-300 bg-noir-50 focus:bg-white focus:outline-none focus:border-black text-xs text-black"
                 />
@@ -731,7 +805,7 @@ export default function CheckoutPage() {
                   className="w-full mt-1 p-3 rounded-xl border border-noir-300 text-xs bg-white"
                 >
                   {deliveryLocations.map((b) => {
-                    const fee = getDeliveryFeeForLocation(b, 0);
+                    const fee = getDeliveryFeeForLocation(b, deliveryFee);
                     return (
                       <option key={b} value={b}>
                         {b} — {fee === 0 ? 'Free Delivery' : `₹${Math.round(fee / 100)}`}

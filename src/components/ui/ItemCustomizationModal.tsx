@@ -21,6 +21,27 @@ export default function ItemCustomizationModal({
 }: ItemCustomizationModalProps) {
   if (!isOpen || !item) return null;
 
+  return (
+    <ItemCustomizationModalContent
+      key={item.id}
+      item={item}
+      onClose={onClose}
+      onAddToCart={onAddToCart}
+    />
+  );
+}
+
+function ItemCustomizationModalContent({
+  item,
+  onClose,
+  onAddToCart,
+}: {
+  item: FoodItem;
+  onClose: () => void;
+  onAddToCart: (customizations: CartItemOption[], quantity: number) => void;
+}) {
+  const maxStock =
+    item.stock_count !== undefined && item.stock_count !== null ? item.stock_count : Infinity;
   const [quantity, setQuantity] = useState(1);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, CartItemOption[]>>(() => {
     const initial: Record<string, CartItemOption[]> = {};
@@ -209,8 +230,10 @@ export default function ItemCustomizationModal({
               </button>
               <span className="font-mono font-bold text-sm w-4 text-center">{quantity}</span>
               <button
-                onClick={() => setQuantity((q) => q + 1)}
-                className="p-1 hover:text-black text-noir-600 transition-colors"
+                type="button"
+                onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
+                disabled={quantity >= maxStock}
+                className="p-1 hover:text-black text-noir-600 transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>

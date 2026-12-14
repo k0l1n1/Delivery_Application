@@ -144,12 +144,20 @@ export default function DeliveryDashboard() {
                       Step 2: Drop-off Destination
                     </span>
                     <p className="font-bold text-black text-sm">
-                      {order.delivery_address.room_number || 'Desk'} • {order.delivery_address.floor || 'Floor'}
+                      {[order.delivery_address.room_number, order.delivery_address.floor]
+                        .filter(Boolean)
+                        .join(' • ') || order.delivery_address.building_name}
                     </p>
                     <p className="font-semibold text-black">{order.delivery_address.building_name}</p>
                     <p className="text-noir-500 font-mono">
                       Recipient: {order.customer_name} ({order.student_roll_no || 'Campus Member'})
                     </p>
+                    {order.customer_phone && (
+                      <p className="text-noir-600 font-mono">
+                        Phone: {order.customer_phone}
+                        {order.alternate_phone ? ` • Alt: ${order.alternate_phone}` : ''}
+                      </p>
+                    )}
                     {order.special_instructions && (
                       <p className="text-[11px] text-noir-600 italic mt-1">
                         &ldquo;{order.special_instructions}&rdquo;
@@ -201,7 +209,10 @@ export default function DeliveryDashboard() {
                 <div>
                   <span className="font-mono font-bold text-black">#{o.order_number}</span>
                   <p className="text-noir-500">
-                    Delivered to {o.delivery_address.room_number}, {o.delivery_address.building_name}
+                    Delivered to{' '}
+                    {[o.delivery_address.room_number, o.delivery_address.building_name]
+                      .filter(Boolean)
+                      .join(', ')}
                   </p>
                 </div>
                 <div className="text-right">

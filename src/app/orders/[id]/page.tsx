@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useOrders } from '@/lib/store/order-store';
 import { useAuth } from '@/lib/store/auth-context';
+import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency, formatDate, getOrderStages, isPickupOrder } from '@/lib/utils';
 import { OrderStatus } from '@/types/database';
 import {
@@ -22,6 +23,7 @@ export default function OrderTrackingPage() {
   const orderId = params?.id as string;
   const { getOrderById, updateOrderStatus } = useOrders();
   const { role } = useAuth();
+  const { siteSettings } = useMenu();
 
   const [order, setOrder] = useState(() => getOrderById(orderId));
 
@@ -276,7 +278,7 @@ export default function OrderTrackingPage() {
                     <circle r="14" fill="#000000" />
                     <circle r="6" fill="#FFFFFF" />
                     <text y="-20" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="bold">
-                      MILLET CAFE Kitchen
+                      {siteSettings.brandName} Kitchen
                     </text>
                   </g>
 
@@ -412,6 +414,12 @@ export default function OrderTrackingPage() {
                       .join(' • ')}
                   </p>
                 )
+              )}
+              {order.customer_phone && (
+                <p className="text-noir-500 font-mono">
+                  Phone: {order.customer_phone}
+                  {order.alternate_phone ? ` (Alt: ${order.alternate_phone})` : ''}
+                </p>
               )}
               {order.student_roll_no && (
                 <p className="text-noir-500 font-mono">Roll No: {order.student_roll_no}</p>
