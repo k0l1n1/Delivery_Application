@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
+import {
+  attachSessionCookie,
+  clearSessionCookie,
+  getSessionFromRequest,
+} from '@/lib/server/session';
 
 function safeCompare(a: string, b: string): boolean {
   const hashA = crypto.createHash('sha256').update(a).digest();
@@ -20,6 +25,22 @@ function getAnonClient() {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return null;
   return createClient(url, anonKey);
+}
+
+export async function GET(req: NextRequest) {
+  const session = getSessionFromRequest(req);
+  if (!session) {
+    return NextResponse.json({ authenticated: false, profile: null });
+  }
+  return NextResponse.json({
+    authenticated: true,
+    profile: {
+      id: session.id,
+      email: session.email,
+      full_name: session.full_name,
+      role: session.role,
+    },
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -55,15 +76,15 @@ export async function POST(req: NextRequest) {
             { status: 401 }
           );
         }
-        return NextResponse.json({
-          profile: {
-            id: 'admin-root',
-            email: `${configuredAdminUser}@milletcafe.local`,
-            full_name: 'Admin',
-            role: 'admin',
-            created_at: new Date().toISOString(),
-          },
-        });
+        const adminProfile = {
+          id: 'admin-root',
+          email: `${configuredAdminUser}@milletcafe.local`,
+          full_name: 'Admin',
+          role: 'admin' as const,
+          created_at: new Date().toISOString(),
+        };
+        const res = NextResponse.json({ profile: adminProfile });
+        return attachSessionCookie(res, adminProfile, req);
       }
 
       let query = supabase.from('profiles').select('*');
@@ -102,7 +123,22 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      return NextResponse.json({ profile: data });
+      const res = NextResponse.json({ profile: data });
+      return attachSessionCookie(
+        res,
+        {
+          id: data.id,
+          email: data.email,
+          full_name: data.full_name,
+          role: data.role,
+        },
+        req
+      );
+    }
+
+    if (action === 'logout') {
+      const res = NextResponse.json({ loggedOut: true });
+      return clearSessionCookie(res, req);
     }
 
     if (action === 'oauth') {
@@ -124,7 +160,17 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
 
       if (existingProfile) {
-        return NextResponse.json({ profile: existingProfile });
+        const res = NextResponse.json({ profile: existingProfile });
+        return attachSessionCookie(
+          res,
+          {
+            id: existingProfile.id,
+            email: existingProfile.email,
+            full_name: existingProfile.full_name,
+            role: existingProfile.role,
+          },
+          req
+        );
       }
 
       const fullName =
@@ -147,10 +193,21 @@ export async function POST(req: NextRequest) {
       if (createErr) {
         return NextResponse.json({ error: createErr.message }, { status: 400 });
       }
-      return NextResponse.json({ profile: createdProfile });
+      const res = NextResponse.json({ profile: createdProfile });
+      return attachSessionCookie(
+        res,
+        {
+          id: createdProfile.id,
+          email: createdProfile.email,
+          full_name: createdProfile.full_name,
+          role: createdProfile.role,
+        },
+        req
+      );
     }
 
     if (action === 'signup') {
+      const assignedRole = 'customer';
       if (!name) {
         return NextResponse.json({ error: 'Full name is required.' }, { status: 400 });
       }
@@ -181,7 +238,7 @@ export async function POST(req: NextRequest) {
         email: resolvedEmail,
         password,
         email_confirm: true,
-        user_metadata: { full_name: name, role },
+        user_metadata: { full_name: name, role: assignedRole },
       });
 
       let authUserId = authData?.user?.id;
@@ -195,7 +252,7 @@ export async function POST(req: NextRequest) {
             email: resolvedEmail,
             password,
             email_confirm: true,
-            user_metadata: { full_name: name, role },
+            user_metadata: { full_name: name, role: assignedRole },
           });
           if (retryErr || !retryData.user) {
             return NextResponse.json(
@@ -219,7 +276,7 @@ export async function POST(req: NextRequest) {
           email: resolvedEmail,
           phone: phone || null,
           full_name: name,
-          role,
+          role: assignedRole,
         })
         .select()
         .single();
@@ -228,13 +285,37 @@ export async function POST(req: NextRequest) {
         if (authUserId) await supabase.auth.admin.deleteUser(authUserId);
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      return NextResponse.json({ profile: data });
+      const res = NextResponse.json({ profile: data });
+      return attachSessionCookie(
+        res,
+        {
+          id: data.id,
+          email: data.email,
+          full_name: data.full_name,
+          role: data.role,
+        },
+        req
+      );
     }
 
     if (action === 'delete') {
+      const session = getSessionFromRequest(req);
+      if (!session) {
+        return NextResponse.json({ error: 'Please sign in first.' }, { status: 401 });
+      }
+
       const { id, email: reqEmail } = body;
       if (!id) {
         return NextResponse.json({ error: 'User ID is required.' }, { status: 400 });
+      }
+      if (id === 'admin-root') {
+        return NextResponse.json({ error: 'Root admin account cannot be deleted.' }, { status: 403 });
+      }
+      if (session.role !== 'admin' && session.id !== id) {
+        return NextResponse.json(
+          { error: 'You are not allowed to delete another user account.' },
+          { status: 403 }
+        );
       }
 
       const { data: profileRow } = await supabase
@@ -306,7 +387,11 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      return NextResponse.json({ deleted: true });
+      const res = NextResponse.json({ deleted: true });
+      if (session.id === id) {
+        clearSessionCookie(res, req);
+      }
+      return res;
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });

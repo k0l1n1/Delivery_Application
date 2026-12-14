@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Order, OrderStatus } from '@/types/database';
+import { useAuth } from '@/lib/store/auth-context';
 
 interface OrderContextType {
   orders: Order[];
@@ -15,17 +16,33 @@ interface OrderContextType {
 const OrderContext = createContext<OrderContextType | undefined>(undefined);
 
 export function OrderProvider({ children }: { children: React.ReactNode }) {
+  const { user, isLoading: authLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const lastMutationAtRef = useRef<number>(0);
 
   const fetchLatestOrders = useCallback(() => {
+    if (!user) return;
     const startedAt = Date.now();
     fetch('/api/orders', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
+      .then(async (res) => {
+        if (res.status === 401 || res.status === 403) {
+          return { unauthorized: true, orders: [] as Order[] };
+        }
+        if (!res.ok) return null;
+        return res.json();
+      })
       .then((json) => {
+        if (!json) return;
         if (lastMutationAtRef.current > startedAt) return;
-        if (json && Array.isArray(json.orders) && json.orders.length > 0) {
+        if (json.unauthorized) {
+          setOrders([]);
+          try {
+            localStorage.removeItem('millet_orders');
+          } catch {}
+          return;
+        }
+        if (Array.isArray(json.orders)) {
           setOrders(json.orders);
           try {
             localStorage.setItem('millet_orders', JSON.stringify(json.orders));
@@ -35,17 +52,35 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [user]);
 
-  // Load orders from localStorage & hydrate from Supabase + stay synced across tabs/devices
+  // Load orders only for authenticated user & keep synced across tabs/devices
   useEffect(() => {
+    if (authLoading) return;
+
+    if (!user) {
+      setOrders([]);
+      try {
+        localStorage.removeItem('millet_orders');
+      } catch {}
+      setIsLoaded(true);
+      return;
+    }
+
     try {
       const savedOrders = localStorage.getItem('millet_orders');
       if (savedOrders) {
-        setOrders(JSON.parse(savedOrders));
+        const parsed = JSON.parse(savedOrders) as Order[];
+        const scoped =
+          user.role === 'customer'
+            ? parsed.filter((o) => o.user_id === user.id)
+            : parsed;
+        setOrders(scoped);
+      } else {
+        setOrders([]);
       }
     } catch {
-      // ignore
+      setOrders([]);
     } finally {
       setIsLoaded(true);
     }
@@ -55,7 +90,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     const handleStorage = (e: StorageEvent) => {
       if (e.key === 'millet_orders' && e.newValue) {
         try {
-          setOrders(JSON.parse(e.newValue));
+          const parsed = JSON.parse(e.newValue) as Order[];
+          const scoped =
+            user.role === 'customer'
+              ? parsed.filter((o) => o.user_id === user.id)
+              : parsed;
+          setOrders(scoped);
         } catch {
           // ignore
         }
@@ -84,7 +124,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       clearInterval(interval);
     };
-  }, [fetchLatestOrders]);
+  }, [authLoading, user, fetchLatestOrders]);
 
   // Save orders to localStorage
   const saveOrders = (updated: Order[]) => {

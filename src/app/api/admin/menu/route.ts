@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getSessionFromRequest } from '@/lib/server/session';
 
 function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -75,6 +76,11 @@ function sanitizePayload(table: string, raw: Record<string, unknown> = {}) {
 }
 
 export async function POST(req: NextRequest) {
+  const session = getSessionFromRequest(req);
+  if (!session) {
+    return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+  }
+
   const supabase = getAdminClient();
   if (!supabase) {
     return NextResponse.json({ error: 'Supabase not configured' }, { status: 500 });
@@ -82,6 +88,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const { table, action, id, payload } = await req.json();
+    if (session.role !== 'admin' && !(session.role === 'restaurant_owner' && table === 'food_items')) {
+      return NextResponse.json({ error: 'Staff authorization required.' }, { status: 403 });
+    }
     if (!ALLOWED_COLUMNS[table]) {
       return NextResponse.json({ error: 'Invalid table' }, { status: 400 });
     }

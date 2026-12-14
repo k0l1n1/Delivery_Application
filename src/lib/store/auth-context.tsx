@@ -51,30 +51,68 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     uid ? `millet_user_addresses_${uid}` : 'millet_user_addresses_guest';
 
   useEffect(() => {
-    try {
-      const savedRole = localStorage.getItem('millet_user_role') as UserRole;
-      const savedUser = localStorage.getItem('millet_user_profile');
+    let active = true;
+    const initAuth = async () => {
+      try {
+        const savedRole = localStorage.getItem('millet_user_role') as UserRole;
+        const savedUser = localStorage.getItem('millet_user_profile');
 
-      if (savedUser) {
-        const parsedUser = JSON.parse(savedUser);
-        setUser(parsedUser);
-        if (savedRole) setRole(savedRole);
-        const savedAddresses = localStorage.getItem(getAddressKey(parsedUser?.id));
-        if (savedAddresses) {
-          setAddresses(JSON.parse(savedAddresses));
+        if (savedUser) {
+          const parsedUser = JSON.parse(savedUser);
+          if (isSupabaseConfigured) {
+            try {
+              const res = await fetch('/api/auth/profile', { cache: 'no-store' });
+              const json = res.ok ? await res.json() : null;
+              if (!active) return;
+              if (!json?.authenticated || !json?.profile) {
+                localStorage.removeItem('millet_user_profile');
+                localStorage.removeItem('millet_user_role');
+                localStorage.removeItem('millet_orders');
+                setUser(null);
+                setRole('customer');
+                setAddresses([]);
+                return;
+              }
+              const verifiedUser: Profile = {
+                ...parsedUser,
+                id: json.profile.id,
+                email: json.profile.email || parsedUser.email,
+                full_name: json.profile.full_name || parsedUser.full_name,
+                role: json.profile.role,
+              };
+              setUser(verifiedUser);
+              setRole(verifiedUser.role);
+              localStorage.setItem('millet_user_role', verifiedUser.role);
+              localStorage.setItem('millet_user_profile', JSON.stringify(verifiedUser));
+              const savedAddresses = localStorage.getItem(getAddressKey(verifiedUser.id));
+              setAddresses(savedAddresses ? JSON.parse(savedAddresses) : []);
+              return;
+            } catch {
+              // Fall back to cached user only on network hiccup
+            }
+          }
+
+          if (!active) return;
+          setUser(parsedUser);
+          if (savedRole) setRole(savedRole);
+          const savedAddresses = localStorage.getItem(getAddressKey(parsedUser?.id));
+          setAddresses(savedAddresses ? JSON.parse(savedAddresses) : []);
         } else {
+          setUser(null);
           setAddresses([]);
         }
-      } else {
+      } catch {
         setUser(null);
         setAddresses([]);
+      } finally {
+        if (active) setIsLoading(false);
       }
-    } catch {
-      setUser(null);
-      setAddresses([]);
-    } finally {
-      setIsLoading(false);
-    }
+    };
+
+    initAuth();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -224,10 +262,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const confirmLogout = () => {
     setShowSignOutConfirm(false);
     setAuthTransition({ type: 'signout', name: user?.full_name });
+    fetch('/api/auth/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'logout' }),
+    }).catch(() => {});
     setTimeout(() => {
       setUser(null);
+      setRole('customer');
       localStorage.removeItem('millet_user_profile');
       localStorage.removeItem('millet_user_role');
+      localStorage.removeItem('millet_orders');
       try {
         sessionStorage.removeItem('millet_checkout_draft');
         sessionStorage.removeItem('millet_profile_state');
@@ -253,6 +298,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     localStorage.removeItem('millet_user_profile');
     localStorage.removeItem('millet_user_role');
+    localStorage.removeItem('millet_orders');
     localStorage.removeItem(getAddressKey(user.id));
     try {
       sessionStorage.removeItem('millet_checkout_draft');

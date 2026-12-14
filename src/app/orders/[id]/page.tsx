@@ -23,7 +23,7 @@ export default function OrderTrackingPage() {
   const params = useParams();
   const orderId = params?.id as string;
   const { getOrderById, updateOrderStatus, isLoaded: ordersLoaded } = useOrders();
-  const { role } = useAuth();
+  const { user, role, isLoading: authLoading } = useAuth();
   const { siteSettings } = useMenu();
 
   const [order, setOrder] = useState(() => getOrderById(orderId));
@@ -32,16 +32,30 @@ export default function OrderTrackingPage() {
 
   useEffect(() => {
     const found = getOrderById(orderId);
-    if (found) {
-      setOrder(found);
-    }
+    setOrder(found);
   }, [orderId, getOrderById]);
 
   if (!order) {
-    if (!ordersLoaded) {
+    if (authLoading || !ordersLoaded) {
       return (
         <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-3">
           <p className="text-xs font-mono text-noir-500 animate-pulse">Loading order details...</p>
+        </div>
+      );
+    }
+    if (!user) {
+      return (
+        <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-4">
+          <h2 className="text-xl font-bold">Sign In Required</h2>
+          <p className="text-xs text-noir-500">
+            Please sign in with the account that placed Order #{orderId} to track it.
+          </p>
+          <Link
+            href={`/auth/login?redirect=${encodeURIComponent(`/orders/${orderId}`)}`}
+            className="inline-block px-6 py-2.5 rounded-full bg-black text-white text-xs font-semibold"
+          >
+            Sign In to Track Order
+          </Link>
         </div>
       );
     }
