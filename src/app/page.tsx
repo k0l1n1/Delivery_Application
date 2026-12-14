@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
-  const { restaurants, siteSettings } = useMenu();
+  const { restaurants, coupons, siteSettings } = useMenu();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
@@ -146,6 +146,40 @@ export default function HomePage() {
           </span>
         </div>
       </div>
+
+      {/* Running Offer / Notification Banner */}
+      {(() => {
+        const activeCouponTexts = coupons
+          .filter((c) => c.is_active)
+          .map(
+            (c) =>
+              `Use code ${c.code} for ${
+                c.discount_type === 'percentage'
+                  ? `${c.discount_value}% OFF`
+                  : `₹${Math.round(c.discount_value / 100)} OFF`
+              }${c.min_order_amount > 0 ? ` on orders above ₹${Math.round(c.min_order_amount / 100)}` : ''}`
+          );
+        const tickerItems = [
+          ...(siteSettings.announcementText?.trim() ? [siteSettings.announcementText.trim()] : []),
+          ...activeCouponTexts,
+        ];
+        if (tickerItems.length === 0) return null;
+        const tickerLine = tickerItems.join('   •   ');
+
+        return (
+          <div className="bg-white border border-[#E8E2D5] rounded-full px-3 py-2 flex items-center gap-3 shadow-2xs overflow-hidden">
+            <span className="shrink-0 px-3 py-1 rounded-full bg-[#F5C443] text-[#1A1714] text-[10px] font-mono font-bold uppercase tracking-wider">
+              Offers &amp; Updates
+            </span>
+            <div className="flex-1 overflow-hidden relative">
+              <div className="animate-marquee text-xs font-medium text-[#1A1714] whitespace-nowrap">
+                <span className="pr-12">{tickerLine}</span>
+                <span className="pr-12" aria-hidden="true">{tickerLine}</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Food Categories Strip */}
       <div className="border-b border-[#E8E2D5] dark:border-noir-800/80 pb-3 transition-colors">

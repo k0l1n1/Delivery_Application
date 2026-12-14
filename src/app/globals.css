@@ -291,3 +291,23 @@ a.bg-black .text-white {
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
 }
+
+/* Smooth running offer / announcement ticker */
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: inline-flex;
+  width: max-content;
+  animation: marqueeScroll 24s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}

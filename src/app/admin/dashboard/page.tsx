@@ -118,7 +118,7 @@ export default function AdminDashboard() {
   const [menuTitle, setMenuTitle] = useState(siteSettings.menuTitle);
   const [footerTagline, setFooterTagline] = useState(siteSettings.footerTagline);
   const [operatingHours, setOperatingHours] = useState(siteSettings.operatingHours);
-  const [newLocationInput, setNewLocationInput] = useState('');
+  const [announcementText, setAnnouncementText] = useState(siteSettings.announcementText || '');
   const [storefrontSaved, setStorefrontSaved] = useState(false);
 
   useEffect(() => {
@@ -137,6 +137,7 @@ export default function AdminDashboard() {
     setMenuTitle(siteSettings.menuTitle);
     setFooterTagline(siteSettings.footerTagline);
     setOperatingHours(siteSettings.operatingHours);
+    setAnnouncementText(siteSettings.announcementText || '');
   }, [siteSettings]);
 
   const totalRevenue = orders.reduce((acc, o) => acc + o.total_amount, 0);
@@ -290,26 +291,10 @@ export default function AdminDashboard() {
       menuTitle: menuTitle.trim() || 'Food Menu',
       footerTagline: footerTagline.trim(),
       operatingHours: operatingHours.trim(),
+      announcementText: announcementText.trim(),
     });
     setStorefrontSaved(true);
     setTimeout(() => setStorefrontSaved(false), 2000);
-  };
-
-  const handleAddDeliveryLocation = (e: React.FormEvent) => {
-    e.preventDefault();
-    const loc = newLocationInput.trim();
-    if (!loc || siteSettings.deliveryLocations.includes(loc)) return;
-    updateSiteSettings({
-      deliveryLocations: [...siteSettings.deliveryLocations, loc],
-    });
-    setNewLocationInput('');
-  };
-
-  const handleRemoveDeliveryLocation = (loc: string) => {
-    if (siteSettings.deliveryLocations.length <= 1) return;
-    updateSiteSettings({
-      deliveryLocations: siteSettings.deliveryLocations.filter((l) => l !== loc),
-    });
   };
 
   useEffect(() => {
@@ -1181,6 +1166,19 @@ export default function AdminDashboard() {
                       value={operatingHours}
                       onChange={(e) => setOperatingHours(e.target.value)}
                       className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">
+                      Running Offer / Notification Message
+                    </label>
+                    <input
+                      type="text"
+                      value={announcementText}
+                      onChange={(e) => setAnnouncementText(e.target.value)}
+                      placeholder="Enter running offer or announcement text (leave empty to hide)"
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
                     />
                   </div>
 
