@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { OrderStatus } from "@/types/database";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -119,4 +120,46 @@ export function validateAuthContact(value: string):
     return { valid: false, error: 'Please enter a valid email address or mobile number.' };
   }
   return { valid: true, type: 'email', credentials: { email: trimmed } };
+}
+
+/**
+ * Determine whether an order is a self-pickup from the restaurant rather than campus delivery.
+ */
+export function isPickupOrder(
+  order: { delivery_address?: { id?: string; label?: string; building_name?: string } } | null | undefined
+): boolean {
+  if (!order?.delivery_address) return false;
+  return (
+    order.delivery_address.id === 'pickup' ||
+    order.delivery_address.label === 'Restaurant Pickup' ||
+    order.delivery_address.building_name === 'Pick up from Restaurant'
+  );
+}
+
+/**
+ * Return ordered tracking stages tailored to either campus delivery or restaurant pickup.
+ */
+export function getOrderStages(
+  isPickup: boolean,
+  restaurantName?: string
+): { key: OrderStatus; label: string; desc: string }[] {
+  if (isPickup) {
+    const cafeLabel = restaurantName || 'the restaurant';
+    return [
+      { key: 'placed', label: 'Order Sent to Kitchen', desc: 'Ticket received by kitchen staff' },
+      { key: 'confirmed', label: 'Kitchen Confirmed', desc: 'Cooking station preparing ingredients' },
+      { key: 'preparing', label: 'Cooking & Thermal Packing', desc: 'Wholesome meal packed fresh' },
+      { key: 'ready', label: 'Ready for Counter Pickup', desc: `Packed and waiting at ${cafeLabel} counter` },
+      { key: 'delivered', label: 'Picked Up from Restaurant', desc: `Collected from ${cafeLabel} pickup counter` },
+    ];
+  }
+
+  return [
+    { key: 'placed', label: 'Order Sent to Kitchen', desc: 'Ticket received by kitchen staff' },
+    { key: 'confirmed', label: 'Kitchen Confirmed', desc: 'Cooking station preparing ingredients' },
+    { key: 'preparing', label: 'Cooking & Thermal Packing', desc: 'Wholesome meal packed fresh' },
+    { key: 'ready', label: 'Assigned to Cafe Courier', desc: 'Handed over to delivery courier' },
+    { key: 'out_for_delivery', label: 'Courier on the Way', desc: 'Approaching your building' },
+    { key: 'delivered', label: 'Delivered to Doorstep', desc: 'Handed over at your desk / door' },
+  ];
 }

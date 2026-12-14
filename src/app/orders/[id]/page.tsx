@@ -6,18 +6,13 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useOrders } from '@/lib/store/order-store';
 import { useAuth } from '@/lib/store/auth-context';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, getOrderStages, isPickupOrder } from '@/lib/utils';
 import { OrderStatus } from '@/types/database';
 import {
   CheckCircle2,
   Building2,
-  Phone,
   Bike,
-  ShieldCheck,
-  Package,
   Store,
-  ChefHat,
-  PartyPopper,
   Play,
   RotateCcw,
 } from 'lucide-react';
@@ -54,19 +49,19 @@ export default function OrderTrackingPage() {
     );
   }
 
-  const stages: { key: OrderStatus; label: string; icon: React.ReactNode; desc: string }[] = [
-    { key: 'placed', label: 'Order Sent to Kitchen', icon: <Package className="w-4 h-4" />, desc: 'Ticket received by kitchen staff' },
-    { key: 'confirmed', label: 'Kitchen Confirmed', icon: <Store className="w-4 h-4" />, desc: 'Cooking station preparing ingredients' },
-    { key: 'preparing', label: 'Cooking & Thermal Packing', icon: <ChefHat className="w-4 h-4" />, desc: 'Wholesome meal packed fresh' },
-    { key: 'ready', label: 'Assigned to Cafe Courier', icon: <ShieldCheck className="w-4 h-4" />, desc: 'Handed over to delivery courier' },
-    { key: 'out_for_delivery', label: 'Courier on the Way', icon: <Bike className="w-4 h-4" />, desc: 'Approaching your building' },
-    { key: 'delivered', label: 'Delivered to Doorstep', icon: <PartyPopper className="w-4 h-4" />, desc: 'Handed over at your desk / door' },
-  ];
+  const isPickup = isPickupOrder(order);
+  const stages = getOrderStages(isPickup, order.restaurant_name);
 
-  const currentStageIndex = stages.findIndex((s) => s.key === order.status);
+  const rawStageIndex = stages.findIndex((s) => s.key === order.status);
+  const currentStageIndex =
+    rawStageIndex !== -1
+      ? rawStageIndex
+      : isPickup && order.status === 'out_for_delivery'
+        ? stages.findIndex((s) => s.key === 'ready')
+        : -1;
 
   const handleAdvanceStage = () => {
-    if (currentStageIndex < stages.length - 1) {
+    if (currentStageIndex >= 0 && currentStageIndex < stages.length - 1) {
       const nextStage = stages[currentStageIndex + 1].key;
       updateOrderStatus(order.id, nextStage);
       setOrder((prev) => (prev ? { ...prev, status: nextStage } : prev));
@@ -104,7 +99,7 @@ export default function OrderTrackingPage() {
               Order Tracking:
             </span>
             <select
-              value={order.status}
+              value={isPickup && order.status === 'out_for_delivery' ? 'ready' : order.status}
               onChange={(e) => {
                 const nextStage = e.target.value as OrderStatus;
                 updateOrderStatus(order.id, nextStage);
@@ -151,9 +146,17 @@ export default function OrderTrackingPage() {
               </div>
 
               <div className="text-right">
-                <p className="text-xs font-mono uppercase text-noir-400">Estimated Delivery</p>
+                <p className="text-xs font-mono uppercase text-noir-400">
+                  {isPickup ? 'Estimated Ready Time' : 'Estimated Delivery'}
+                </p>
                 <p className="text-lg font-bold font-mono text-black">
-                  {order.status === 'delivered' ? 'Delivered' : '8-14 mins'}
+                  {order.status === 'delivered'
+                    ? isPickup
+                      ? 'Picked Up'
+                      : 'Delivered'
+                    : isPickup
+                      ? '8-12 mins'
+                      : '8-14 mins'}
                 </p>
               </div>
             </div>
@@ -199,88 +202,127 @@ export default function OrderTrackingPage() {
             </div>
           </div>
 
-          {/* Interactive Campus Route Map */}
-          <div className="bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle">
-            <div className="p-4 border-b border-noir-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Bike className="w-4 h-4 text-black" />
-                <h4 className="font-bold text-xs uppercase tracking-wider text-black">
-                  Courier Telemetry & Campus Transit
-                </h4>
+          {/* Interactive Campus Route Map or Counter Pickup Info */}
+          {isPickup ? (
+            <div className="bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle">
+              <div className="p-4 border-b border-noir-200 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Store className="w-4 h-4 text-black" />
+                  <h4 className="font-bold text-xs uppercase tracking-wider text-black">
+                    Restaurant Counter Pickup
+                  </h4>
+                </div>
+                <span className="text-[11px] font-mono text-noir-500">Self Pickup • Free</span>
               </div>
-              <span className="text-[11px] font-mono text-noir-500">Live Campus Path</span>
+
+              <div className="p-6 bg-[#FAF8F3] space-y-4">
+                <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-white border border-[#E8E2D5]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-[#1A1714] text-white flex items-center justify-center shrink-0">
+                      <Store className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-mono uppercase text-noir-500">Pickup Counter</p>
+                      <p className="text-sm font-bold text-black">{order.restaurant_name}</p>
+                    </div>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-[#F2EFE7] border border-[#E8E2D5] text-xs font-mono font-bold text-black">
+                    #{order.order_number}
+                  </span>
+                </div>
+
+                <p className="text-xs text-noir-600 leading-relaxed">
+                  {order.status === 'delivered'
+                    ? `Order collected from the ${order.restaurant_name} pickup counter.`
+                    : order.status === 'ready'
+                      ? `Your order is packed and ready at the ${order.restaurant_name} counter. Show Order #${order.order_number} when collecting.`
+                      : `Your meal is being freshly prepared at ${order.restaurant_name}. No courier dispatch is needed — pick it up directly at the counter once ready.`}
+                </p>
+              </div>
             </div>
+          ) : (
+            <div className="bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle">
+              <div className="p-4 border-b border-noir-200 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Bike className="w-4 h-4 text-black" />
+                  <h4 className="font-bold text-xs uppercase tracking-wider text-black">
+                    Courier Telemetry & Campus Transit
+                  </h4>
+                </div>
+                <span className="text-[11px] font-mono text-noir-500">Live Campus Path</span>
+              </div>
 
-            <div className="relative h-64 sm:h-72 w-full bg-noir-100 flex items-center justify-center overflow-hidden">
-              <div
-                className="absolute inset-0 opacity-20"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 1px 1px, black 1px, transparent 0)',
-                  backgroundSize: '24px 24px',
-                }}
-              />
-
-              <svg className="absolute inset-0 w-full h-full" viewBox="0 0 600 300">
-                <path
-                  d="M 120 180 Q 250 80, 480 140"
-                  fill="none"
-                  stroke="#000000"
-                  strokeWidth="3"
-                  strokeDasharray="6 4"
+              <div className="relative h-64 sm:h-72 w-full bg-noir-100 flex items-center justify-center overflow-hidden">
+                <div
+                  className="absolute inset-0 opacity-20"
+                  style={{
+                    backgroundImage:
+                      'radial-gradient(circle at 1px 1px, black 1px, transparent 0)',
+                    backgroundSize: '24px 24px',
+                  }}
                 />
 
-                {/* Cafe Kitchen Node */}
-                <g transform="translate(120, 180)">
-                  <circle r="14" fill="#000000" />
-                  <circle r="6" fill="#FFFFFF" />
-                  <text y="-20" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="bold">
-                    MILLET CAFE Kitchen
-                  </text>
-                </g>
+                <svg className="absolute inset-0 w-full h-full" viewBox="0 0 600 300">
+                  <path
+                    d="M 120 180 Q 250 80, 480 140"
+                    fill="none"
+                    stroke="#000000"
+                    strokeWidth="3"
+                    strokeDasharray="6 4"
+                  />
 
-                {/* Delivery Node */}
-                <g transform="translate(480, 140)">
-                  <circle r="14" fill="#000000" />
-                  <circle r="6" fill="#FFFFFF" />
-                  <text y="-20" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="bold">
-                    {order.delivery_address.building_name || 'Drop'}
-                  </text>
-                </g>
+                  {/* Cafe Kitchen Node */}
+                  <g transform="translate(120, 180)">
+                    <circle r="14" fill="#000000" />
+                    <circle r="6" fill="#FFFFFF" />
+                    <text y="-20" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="bold">
+                      MILLET CAFE Kitchen
+                    </text>
+                  </g>
 
-                {/* Courier marker */}
-                <g
-                  transform={`translate(${currentStageIndex <= 2
-                      ? 140
-                      : currentStageIndex === 3
-                        ? 230
-                        : currentStageIndex === 4
-                          ? 370
-                          : 480
-                    }, ${currentStageIndex <= 2
-                      ? 170
-                      : currentStageIndex === 3
-                        ? 110
-                        : currentStageIndex === 4
-                          ? 115
-                          : 140
-                    })`}
-                  className="transition-all duration-700 ease-in-out"
-                >
-                  <circle r="18" fill="#000000" className="animate-ping opacity-25" />
-                  <circle r="12" fill="#000000" />
-                  <circle r="4" fill="#FFFFFF" />
-                  <text y="24" textAnchor="middle" fill="#000000" fontSize="9" fontFamily="monospace">
-                    Campus Cycle #14
-                  </text>
-                </g>
-              </svg>
+                  {/* Delivery Node */}
+                  <g transform="translate(480, 140)">
+                    <circle r="14" fill="#000000" />
+                    <circle r="6" fill="#FFFFFF" />
+                    <text y="-20" textAnchor="middle" fill="#000000" fontSize="10" fontFamily="monospace" fontWeight="bold">
+                      {order.delivery_address.building_name || 'Drop'}
+                    </text>
+                  </g>
 
-              <div className="absolute bottom-3 left-3 bg-white/95 dark:bg-[#121212]/95 backdrop-blur-md px-3 py-1 rounded-full border border-noir-200 dark:border-noir-700 text-[10px] font-mono text-black dark:text-white shadow-sm">
-                {[order.delivery_address.building_name, order.delivery_address.block_wing].filter(Boolean).join(' • ')}
+                  {/* Courier marker */}
+                  <g
+                    transform={`translate(${currentStageIndex <= 2
+                        ? 140
+                        : currentStageIndex === 3
+                          ? 230
+                          : currentStageIndex === 4
+                            ? 370
+                            : 480
+                      }, ${currentStageIndex <= 2
+                        ? 170
+                        : currentStageIndex === 3
+                          ? 110
+                          : currentStageIndex === 4
+                            ? 115
+                            : 140
+                      })`}
+                    className="transition-all duration-700 ease-in-out"
+                  >
+                    <circle r="18" fill="#000000" className="animate-ping opacity-25" />
+                    <circle r="12" fill="#000000" />
+                    <circle r="4" fill="#FFFFFF" />
+                    <text y="24" textAnchor="middle" fill="#000000" fontSize="9" fontFamily="monospace">
+                      Campus Cycle #14
+                    </text>
+                  </g>
+                </svg>
+
+                <div className="absolute bottom-3 left-3 bg-white/95 dark:bg-[#121212]/95 backdrop-blur-md px-3 py-1 rounded-full border border-noir-200 dark:border-noir-700 text-[10px] font-mono text-black dark:text-white shadow-sm">
+                  {[order.delivery_address.building_name, order.delivery_address.block_wing].filter(Boolean).join(' • ')}
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Right Column: Ordered Food & Delivery Details */}
@@ -313,7 +355,7 @@ export default function OrderTrackingPage() {
                 <span className="font-mono text-black">{formatCurrency(order.subtotal_amount)}</span>
               </div>
               <div className="flex items-center justify-between text-noir-600">
-                <span>Courier Fee</span>
+                <span>{isPickup ? 'Pickup Fee' : 'Courier Fee'}</span>
                 <span className="font-mono text-black">
                   {order.delivery_fee === 0 ? 'FREE' : formatCurrency(order.delivery_fee)}
                 </span>
@@ -345,19 +387,31 @@ export default function OrderTrackingPage() {
           {/* Destination Details */}
           <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-3">
             <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-black" />
-              <h3 className="font-bold text-sm text-black">Delivery Location</h3>
+              {isPickup ? (
+                <Store className="w-4 h-4 text-black" />
+              ) : (
+                <Building2 className="w-4 h-4 text-black" />
+              )}
+              <h3 className="font-bold text-sm text-black">
+                {isPickup ? 'Pickup Location' : 'Delivery Location'}
+              </h3>
             </div>
             <div className="text-xs space-y-1">
               <p className="font-bold text-black text-sm">
-                {order.delivery_address.building_name}
+                {isPickup ? order.restaurant_name : order.delivery_address.building_name}
               </p>
-              {(order.delivery_address.room_number || order.delivery_address.floor || order.delivery_address.block_wing) && (
+              {isPickup ? (
                 <p className="text-noir-600 font-mono">
-                  {[order.delivery_address.room_number, order.delivery_address.block_wing, order.delivery_address.floor]
-                    .filter(Boolean)
-                    .join(' • ')}
+                  Pick up from Restaurant Counter • Free Self-Pickup
                 </p>
+              ) : (
+                (order.delivery_address.room_number || order.delivery_address.floor || order.delivery_address.block_wing) && (
+                  <p className="text-noir-600 font-mono">
+                    {[order.delivery_address.room_number, order.delivery_address.block_wing, order.delivery_address.floor]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </p>
+                )
               )}
               {order.student_roll_no && (
                 <p className="text-noir-500 font-mono">Roll No: {order.student_roll_no}</p>
@@ -365,7 +419,9 @@ export default function OrderTrackingPage() {
             </div>
             {order.special_instructions && (
               <div className="pt-2 border-t border-noir-100 text-xs">
-                <span className="font-mono uppercase text-[10px] text-noir-400">Delivery Note:</span>
+                <span className="font-mono uppercase text-[10px] text-noir-400">
+                  {isPickup ? 'Order Note:' : 'Delivery Note:'}
+                </span>
                 <p className="text-noir-700 italic mt-0.5">&ldquo;{order.special_instructions}&rdquo;</p>
               </div>
             )}

@@ -654,7 +654,7 @@ export default function CheckoutPage() {
                 <span className="font-mono text-black">{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex items-center justify-between text-noir-600">
-                <span>Delivery Courier Fee</span>
+                <span>{fulfillmentType === 'pickup' ? 'Pickup Fee' : 'Delivery Courier Fee'}</span>
                 <span className="font-mono text-black">
                   {effectiveDeliveryFee === 0 ? 'FREE' : formatCurrency(effectiveDeliveryFee)}
                 </span>

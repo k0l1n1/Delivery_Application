@@ -6,7 +6,7 @@ import { useOrders } from '@/lib/store/order-store';
 import { useMenu } from '@/lib/store/menu-store';
 import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
 import { FoodItem } from '@/types/database';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, isPickupOrder } from '@/lib/utils';
 import {
   Store,
   ChefHat,
@@ -188,18 +188,28 @@ export default function RestaurantOwnerDashboard() {
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
                   <div className="md:col-span-8 space-y-2">
-                    {/* Destination Room */}
-                    <div className="flex items-center gap-2 text-xs bg-noir-50 p-2.5 rounded-xl border border-noir-200">
-                      <Building2 className="w-4 h-4 text-black flex-shrink-0" />
-                      <div>
-                        <strong className="text-black">
-                          {order.delivery_address.room_number || 'Desk'} • {order.delivery_address.floor || 'Floor'}
-                        </strong>
-                        <span className="text-noir-600 ml-1">
-                          ({order.delivery_address.building_name}, {order.delivery_address.block_wing})
-                        </span>
+                    {/* Destination Room or Pickup Counter */}
+                    {isPickupOrder(order) ? (
+                      <div className="flex items-center gap-2 text-xs bg-noir-50 p-2.5 rounded-xl border border-noir-200">
+                        <Store className="w-4 h-4 text-black flex-shrink-0" />
+                        <div>
+                          <strong className="text-black">Pick up from Restaurant</strong>
+                          <span className="text-noir-600 ml-1">({order.restaurant_name})</span>
+                        </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="flex items-center gap-2 text-xs bg-noir-50 p-2.5 rounded-xl border border-noir-200">
+                        <Building2 className="w-4 h-4 text-black flex-shrink-0" />
+                        <div>
+                          <strong className="text-black">
+                            {order.delivery_address.room_number || 'Desk'} • {order.delivery_address.floor || 'Floor'}
+                          </strong>
+                          <span className="text-noir-600 ml-1">
+                            ({order.delivery_address.building_name}, {order.delivery_address.block_wing})
+                          </span>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="space-y-1">
                       {order.items.map((i) => (
@@ -241,25 +251,36 @@ export default function RestaurantOwnerDashboard() {
                         onClick={() => updateOrderStatus(order.id, 'ready')}
                         className="w-full py-2.5 rounded-full bg-emerald-700 text-white hover:bg-emerald-800 text-xs font-semibold transition-colors"
                       >
-                        Mark Ready for Campus Runner
+                        {isPickupOrder(order) ? 'Mark Ready for Counter Pickup' : 'Mark Ready for Campus Runner'}
                       </button>
                     )}
                     {order.status === 'ready' && (
-                      <button
-                        onClick={() => updateOrderStatus(order.id, 'out_for_delivery')}
-                        className="w-full py-2.5 rounded-full bg-black text-white text-xs font-semibold transition-colors"
-                      >
-                        Handover to Runner
-                      </button>
+                      isPickupOrder(order) ? (
+                        <button
+                          onClick={() => updateOrderStatus(order.id, 'delivered')}
+                          className="w-full py-2.5 rounded-full bg-black text-white text-xs font-semibold transition-colors"
+                        >
+                          Mark Picked Up by Customer
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => updateOrderStatus(order.id, 'out_for_delivery')}
+                          className="w-full py-2.5 rounded-full bg-black text-white text-xs font-semibold transition-colors"
+                        >
+                          Handover to Runner
+                        </button>
+                      )
                     )}
                     {order.status === 'out_for_delivery' && (
                       <span className="text-center text-xs font-mono text-noir-500 py-2">
-                        Runner climbing to {order.delivery_address.room_number || 'Room'}
+                        {isPickupOrder(order)
+                          ? 'Waiting at Pickup Counter'
+                          : `Runner climbing to ${order.delivery_address.room_number || 'Room'}`}
                       </span>
                     )}
                     {order.status === 'delivered' && (
                       <span className="text-center text-xs font-mono text-emerald-600 py-2 font-bold">
-                        Delivered to Student
+                        {isPickupOrder(order) ? 'Picked Up by Customer' : 'Delivered to Student'}
                       </span>
                     )}
                   </div>

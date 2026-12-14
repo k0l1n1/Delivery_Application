@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, isPickupOrder } from '@/lib/utils';
 import {
   Bike,
   CheckCircle,
@@ -17,11 +17,11 @@ export default function DeliveryDashboard() {
   const [isAvailable, setIsAvailable] = useState(true);
   const [activeTab, setActiveTab] = useState<'deliveries' | 'earnings'>('deliveries');
 
-  // Orders that need courier action
+  // Orders that need courier action (exclude restaurant self-pickup orders)
   const availableOrders = orders.filter(
-    (o) => o.status === 'ready' || o.status === 'out_for_delivery'
+    (o) => !isPickupOrder(o) && (o.status === 'ready' || o.status === 'out_for_delivery')
   );
-  const completedOrders = orders.filter((o) => o.status === 'delivered');
+  const completedOrders = orders.filter((o) => !isPickupOrder(o) && o.status === 'delivered');
 
   const totalEarnings = completedOrders.length * 1500; // ₹15 per delivery payout
 

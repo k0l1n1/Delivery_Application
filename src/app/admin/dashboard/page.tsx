@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useMenu } from '@/lib/store/menu-store';
 import { OrderStatus } from '@/types/database';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, getOrderStages, isPickupOrder } from '@/lib/utils';
 import {
   ShieldCheck,
   Plus,
@@ -35,15 +35,6 @@ import {
   IndianRupee,
   ShoppingBag,
 } from 'lucide-react';
-
-const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
-  { key: 'placed', label: 'Order Sent to Kitchen' },
-  { key: 'confirmed', label: 'Kitchen Confirmed' },
-  { key: 'preparing', label: 'Cooking & Thermal Packing' },
-  { key: 'ready', label: 'Assigned to Cafe Courier' },
-  { key: 'out_for_delivery', label: 'Courier on the Way' },
-  { key: 'delivered', label: 'Delivered to Doorstep' },
-];
 
 type AdminTab = 'overview' | 'menu' | 'canteens' | 'locations' | 'coupons' | 'announcements' | 'orders' | 'storefront';
 
@@ -344,9 +335,8 @@ export default function AdminDashboard() {
     <div className="min-h-[calc(100vh-5rem)] bg-[#FAF8F3] flex transition-colors">
       {/* Left Sidebar (Collapsible Rail) */}
       <aside
-        className={`${
-          sidebarOpen ? 'w-56 p-4' : 'w-16 p-2.5 items-center'
-        } shrink-0 bg-[#1A1714] text-white flex flex-col border-r border-[#2E2923] transition-all duration-200`}
+        className={`${sidebarOpen ? 'w-56 p-4' : 'w-16 p-2.5 items-center'
+          } shrink-0 bg-[#1A1714] text-white flex flex-col border-r border-[#2E2923] transition-all duration-200`}
       >
         {/* Vertical Nav */}
         <nav className="space-y-1 w-full">
@@ -357,13 +347,11 @@ export default function AdminDashboard() {
                 key={nav.id}
                 onClick={() => setActiveTab(nav.id)}
                 title={!sidebarOpen ? nav.label : undefined}
-                className={`w-full flex items-center ${
-                  sidebarOpen ? 'justify-between px-3' : 'justify-center px-0'
-                } py-2.5 rounded-xl text-xs font-medium transition-all ${
-                  isActive
+                className={`w-full flex items-center ${sidebarOpen ? 'justify-between px-3' : 'justify-center px-0'
+                  } py-2.5 rounded-xl text-xs font-medium transition-all ${isActive
                     ? 'bg-[#F5C443] text-[#1A1714] font-semibold'
                     : 'text-white/70 hover:text-white hover:bg-white/10'
-                }`}
+                  }`}
               >
                 <span className="flex items-center gap-3">
                   {nav.icon}
@@ -371,9 +359,8 @@ export default function AdminDashboard() {
                 </span>
                 {sidebarOpen && typeof nav.count === 'number' && (
                   <span
-                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded-md ${
-                      isActive ? 'bg-black/15 text-[#1A1714]' : 'bg-white/10 text-white/80'
-                    }`}
+                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded-md ${isActive ? 'bg-black/15 text-[#1A1714]' : 'bg-white/10 text-white/80'
+                      }`}
                   >
                     {nav.count}
                   </span>
@@ -572,11 +559,10 @@ export default function AdminDashboard() {
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => updateMenuItem(item.id, { is_available: !item.is_available })}
-                            className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${
-                              item.is_available !== false
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-rose-50 text-rose-700 border-rose-200'
-                            }`}
+                            className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${item.is_available !== false
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                              }`}
                           >
                             {item.is_available !== false ? 'Available' : 'Sold Out'}
                           </button>
@@ -693,11 +679,10 @@ export default function AdminDashboard() {
                   </button>
                   <button
                     onClick={() => updateOutlet(mainOutlet.id, { is_active: !mainOutlet.is_active })}
-                    className={`px-3 py-1 rounded-full font-mono text-[10px] uppercase font-bold border ${
-                      mainOutlet.is_active
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                        : 'bg-noir-100 text-noir-500 border-noir-300'
-                    }`}
+                    className={`px-3 py-1 rounded-full font-mono text-[10px] uppercase font-bold border ${mainOutlet.is_active
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                      : 'bg-noir-100 text-noir-500 border-noir-300'
+                      }`}
                   >
                     {mainOutlet.is_active ? 'Active Outlet' : 'Paused'}
                   </button>
@@ -784,11 +769,10 @@ export default function AdminDashboard() {
                           <button
                             type="button"
                             onClick={() => updateOutlet(outlet.id, { is_active: !outlet.is_active })}
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-mono uppercase border ${
-                              outlet.is_active
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                : 'bg-noir-100 text-noir-500 border-noir-300'
-                            }`}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-mono uppercase border ${outlet.is_active
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                              : 'bg-noir-100 text-noir-500 border-noir-300'
+                              }`}
                           >
                             {outlet.is_active ? 'Active' : 'Paused'}
                           </button>
@@ -919,11 +903,10 @@ export default function AdminDashboard() {
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => toggleCoupon(c.id)}
-                            className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${
-                              c.is_active
-                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                                : 'border-noir-300 bg-noir-100 text-noir-500'
-                            }`}
+                            className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${c.is_active
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                              : 'border-noir-300 bg-noir-100 text-noir-500'
+                              }`}
                           >
                             {c.is_active ? 'Active' : 'Disabled'}
                           </button>
@@ -977,39 +960,54 @@ export default function AdminDashboard() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-noir-100">
-                    {orders.map((o) => (
-                      <tr key={o.id} className="hover:bg-noir-50/50">
-                        <td className="p-4 font-mono font-bold text-black">{o.order_number}</td>
-                        <td className="p-4">{o.customer_name}</td>
-                        <td className="p-4 font-semibold text-black">
-                          {o.delivery_address.building_name}
-                        </td>
-                        <td className="p-4 font-mono font-bold">{formatCurrency(o.total_amount)}</td>
-                        <td className="p-4">
-                          <select
-                            value={o.status}
-                            onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)}
-                            className="p-1.5 rounded-lg border border-noir-300 text-[11px] font-mono bg-white"
-                          >
-                            {ORDER_STAGES.map((s) => (
-                              <option key={s.key} value={s.key}>
-                                {s.label}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className="p-4 text-noir-400 font-mono">{formatDate(o.created_at)}</td>
-                        <td className="p-4">
-                          <Link
-                            href={`/orders/${o.id}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black text-white text-[11px] font-semibold hover:bg-noir-800 transition-colors"
-                          >
-                            <span>Track</span>
-                            <ArrowUpRight className="w-3 h-3" />
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
+                    {orders.map((o) => {
+                      const pickup = isPickupOrder(o);
+                      const rowStages = getOrderStages(pickup, o.restaurant_name);
+                      const selectValue =
+                        pickup && o.status === 'out_for_delivery' ? 'ready' : o.status;
+                      return (
+                        <tr key={o.id} className="hover:bg-noir-50/50">
+                          <td className="p-4 font-mono font-bold text-black">{o.order_number}</td>
+                          <td className="p-4">{o.customer_name}</td>
+                          <td className="p-4 font-semibold text-black">
+                            {pickup ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span>Pick up from Restaurant</span>
+                                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-[#F5C443]/25 text-[#1A1714]">
+                                  Pickup
+                                </span>
+                              </span>
+                            ) : (
+                              o.delivery_address.building_name
+                            )}
+                          </td>
+                          <td className="p-4 font-mono font-bold">{formatCurrency(o.total_amount)}</td>
+                          <td className="p-4">
+                            <select
+                              value={selectValue}
+                              onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)}
+                              className="p-1.5 rounded-lg border border-noir-300 text-[11px] font-mono bg-white"
+                            >
+                              {rowStages.map((s) => (
+                                <option key={s.key} value={s.key}>
+                                  {s.label}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="p-4 text-noir-400 font-mono">{formatDate(o.created_at)}</td>
+                          <td className="p-4">
+                            <Link
+                              href={`/orders/${o.id}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black text-white text-[11px] font-semibold hover:bg-noir-800 transition-colors"
+                            >
+                              <span>Track</span>
+                              <ArrowUpRight className="w-3 h-3" />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

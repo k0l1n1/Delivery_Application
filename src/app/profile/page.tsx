@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useCart } from '@/lib/store/cart-store';
 import { useMenu } from '@/lib/store/menu-store';
-import { formatCurrency, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate, isPickupOrder } from '@/lib/utils';
 import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
 import {
   Building2,
@@ -223,13 +223,23 @@ export default function ProfilePage() {
                         : 'bg-noir-100 text-black border border-noir-300'
                         }`}
                     >
-                      {order.status.replace(/_/g, ' ')}
+                      {order.status === 'delivered' && isPickupOrder(order)
+                        ? 'picked up'
+                        : order.status.replace(/_/g, ' ')}
                     </span>
                   </div>
 
                   <p className="text-sm font-semibold text-black">{order.restaurant_name}</p>
                   <p className="text-xs text-noir-600">
-                    Delivered to: <strong className="text-black">{order.delivery_address.room_number || 'Desk'}</strong>, {order.delivery_address.building_name}
+                    {isPickupOrder(order) ? (
+                      <>
+                        Fulfillment: <strong className="text-black">Pick up from Restaurant</strong>
+                      </>
+                    ) : (
+                      <>
+                        Delivered to: <strong className="text-black">{order.delivery_address.room_number || 'Desk'}</strong>, {order.delivery_address.building_name}
+                      </>
+                    )}
                   </p>
                   <p className="text-xs text-noir-500 font-mono">
                     {order.items.map((i) => `${i.quantity}x ${i.food_name}`).join(', ')}
