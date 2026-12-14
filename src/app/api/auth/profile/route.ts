@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
+
+function safeCompare(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
 
 function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -24,9 +31,41 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { action, email, phone, password, name, role = 'customer' } = body;
+    const { action, email, phone, username, password, name, role = 'customer' } = body;
 
     if (action === 'login') {
+      const configuredAdminUser = process.env.ADMIN_USERNAME?.trim();
+      const configuredAdminPass = process.env.ADMIN_PASSWORD;
+
+      if (username) {
+        if (!configuredAdminUser || !configuredAdminPass) {
+          return NextResponse.json(
+            { error: 'Admin login is not configured on the server.' },
+            { status: 500 }
+          );
+        }
+        if (!password) {
+          return NextResponse.json({ error: 'Password is required.' }, { status: 400 });
+        }
+        const userOk = safeCompare(String(username).trim().toLowerCase(), configuredAdminUser.toLowerCase());
+        const passOk = safeCompare(String(password), configuredAdminPass);
+        if (!userOk || !passOk) {
+          return NextResponse.json(
+            { error: 'Invalid admin username or password.' },
+            { status: 401 }
+          );
+        }
+        return NextResponse.json({
+          profile: {
+            id: 'admin-root',
+            email: `${configuredAdminUser}@milletcafe.local`,
+            full_name: 'Admin',
+            role: 'admin',
+            created_at: new Date().toISOString(),
+          },
+        });
+      }
+
       let query = supabase.from('profiles').select('*');
       if (email) {
         query = query.eq('email', email);

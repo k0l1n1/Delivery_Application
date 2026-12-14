@@ -32,15 +32,23 @@ export default function LoginPage() {
     setError('');
 
     const trimmed = identifier.trim();
-    if (trimmed.toLowerCase() === 'admin') {
-      if (password !== 'admin123') {
-        setError('Invalid admin username or password.');
-        return;
-      }
+    const looksLikeUsername =
+      Boolean(trimmed) && !trimmed.includes('@') && !/^[\d+\s()-]+$/.test(trimmed);
+
+    if (looksLikeUsername) {
       setLoading(true);
-      await login({ email: 'admin' }, 'admin', 'Admin');
-      setLoading(false);
-      router.push(redirectPath !== '/' ? redirectPath : '/admin/dashboard');
+      try {
+        const loggedInProfile = await login({ username: trimmed, password });
+        if (loggedInProfile.role === 'admin') {
+          router.push(redirectPath !== '/' ? redirectPath : '/admin/dashboard');
+        } else {
+          router.replace(redirectPath.startsWith('/admin') ? '/' : redirectPath);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Invalid username or password.');
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -52,8 +60,12 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      await login({ ...result.credentials, password }, 'customer');
-      router.replace(redirectPath.startsWith('/admin') ? '/' : redirectPath);
+      const loggedInProfile = await login({ ...result.credentials, password }, 'customer');
+      if (loggedInProfile.role === 'admin') {
+        router.push(redirectPath !== '/' ? redirectPath : '/admin/dashboard');
+      } else {
+        router.replace(redirectPath.startsWith('/admin') ? '/' : redirectPath);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No account found. Please create an account first.');
     } finally {

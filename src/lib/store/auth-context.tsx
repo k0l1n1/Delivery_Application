@@ -11,7 +11,11 @@ interface AuthContextType {
   role: UserRole;
   addresses: Address[];
   isLoading: boolean;
-  login: (credentials: { email?: string; phone?: string; password?: string }, role?: UserRole, name?: string) => Promise<void>;
+  login: (
+    credentials: { email?: string; phone?: string; username?: string; password?: string },
+    role?: UserRole,
+    name?: string
+  ) => Promise<Profile>;
   signup: (credentials: { email?: string; phone?: string; password?: string; name: string }, role?: UserRole) => Promise<void>;
   logout: () => void;
   deleteAccount: () => Promise<void>;
@@ -87,17 +91,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id]);
 
   const login = async (
-    credentials: { email?: string; phone?: string; password?: string },
+    credentials: { email?: string; phone?: string; username?: string; password?: string },
     targetRole: UserRole = 'customer',
     name?: string
-  ) => {
+  ): Promise<Profile> => {
     setIsLoading(true);
     await new Promise((res) => setTimeout(res, 200));
 
     const cleanEmail = credentials.email?.trim() || undefined;
     const cleanPhone = credentials.phone?.trim() || undefined;
+    const cleanUsername = credentials.username?.trim() || undefined;
 
-    if (targetRole !== 'admin' && isSupabaseConfigured) {
+    if (isSupabaseConfigured) {
       const res = await fetch('/api/auth/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -105,6 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           action: 'login',
           email: cleanEmail,
           phone: cleanPhone,
+          username: cleanUsername,
           password: credentials.password,
         }),
       });
@@ -121,7 +127,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('millet_user_profile', JSON.stringify(loggedInUser));
       setIsLoading(false);
       triggerSignInAnimation(loggedInUser.full_name);
-      return;
+      return loggedInUser;
+    }
+
+    if (targetRole === 'admin' || cleanUsername) {
+      setIsLoading(false);
+      throw new Error('Server authentication is required for admin access.');
     }
 
     // Format display name from input, email username, or fallback for phone login
@@ -149,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('millet_user_profile', JSON.stringify(loggedInUser));
     setIsLoading(false);
     triggerSignInAnimation(loggedInUser.full_name);
+    return loggedInUser;
   };
 
   const signup = async (
