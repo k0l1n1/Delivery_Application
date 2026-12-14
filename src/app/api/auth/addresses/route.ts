@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getSessionFromRequest } from '@/lib/server/session';
+import { enforceRateLimit } from '@/lib/server/rate-limit';
 
 function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -59,6 +60,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const rateLimited = enforceRateLimit(req, 'auth:addresses', 40, 10 * 60 * 1000);
+  if (rateLimited) return rateLimited;
+
   const session = getSessionFromRequest(req);
   if (!session) {
     return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });

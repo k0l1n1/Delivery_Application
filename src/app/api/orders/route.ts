@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getSessionFromRequest, verifyPaymentVerificationProof } from '@/lib/server/session';
+import { enforceRateLimit } from '@/lib/server/rate-limit';
 import { isPickupOrder } from '@/lib/utils';
 
 function getAdminClient() {
@@ -106,6 +107,8 @@ export async function POST(req: NextRequest) {
     const { action } = body;
 
     if (action === 'create') {
+      const rateLimited = enforceRateLimit(req, 'orders:create', 20, 10 * 60 * 1000);
+      if (rateLimited) return rateLimited;
       const session = getSessionFromRequest(req);
       if (!session) {
         return NextResponse.json({ error: 'Please sign in to place an order.' }, { status: 401 });
@@ -457,6 +460,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'updateStatus') {
+      const rateLimited = enforceRateLimit(req, 'orders:status', 60, 5 * 60 * 1000);
+      if (rateLimited) return rateLimited;
       const session = getSessionFromRequest(req);
       if (!session) {
         return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });

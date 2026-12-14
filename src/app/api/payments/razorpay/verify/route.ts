@@ -5,8 +5,12 @@ import {
   getSessionFromRequest,
   verifyPaymentOrderProof,
 } from '@/lib/server/session';
+import { enforceRateLimit } from '@/lib/server/rate-limit';
 
 export async function POST(request: NextRequest) {
+  const rateLimited = enforceRateLimit(request, 'pay:verify', 25, 10 * 60 * 1000);
+  if (rateLimited) return rateLimited;
+
   const session = getSessionFromRequest(request);
   if (!session) {
     return NextResponse.json(

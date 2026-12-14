@@ -6,6 +6,7 @@ import {
   clearSessionCookie,
   getSessionFromRequest,
 } from '@/lib/server/session';
+import { enforceRateLimit } from '@/lib/server/rate-limit';
 
 function safeCompare(a: string, b: string): boolean {
   const hashA = crypto.createHash('sha256').update(a).digest();
@@ -55,6 +56,9 @@ export async function POST(req: NextRequest) {
     const { action, email, phone, username, password, name, role = 'customer' } = body;
 
     if (action === 'login') {
+      const rateLimited = enforceRateLimit(req, 'auth:login', 15, 10 * 60 * 1000);
+      if (rateLimited) return rateLimited;
+
       const configuredAdminUser = process.env.ADMIN_USERNAME?.trim();
       const configuredAdminPass = process.env.ADMIN_PASSWORD;
 
@@ -142,6 +146,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'oauth') {
+      const rateLimited = enforceRateLimit(req, 'auth:oauth', 20, 10 * 60 * 1000);
+      if (rateLimited) return rateLimited;
       const { accessToken } = body;
       if (!accessToken) {
         return NextResponse.json({ error: 'OAuth session token is required.' }, { status: 400 });
@@ -207,6 +213,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'signup') {
+      const rateLimited = enforceRateLimit(req, 'auth:signup', 10, 15 * 60 * 1000);
+      if (rateLimited) return rateLimited;
       const assignedRole = 'customer';
       if (!name) {
         return NextResponse.json({ error: 'Full name is required.' }, { status: 400 });
@@ -299,6 +307,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'delete') {
+      const rateLimited = enforceRateLimit(req, 'auth:delete', 5, 10 * 60 * 1000);
+      if (rateLimited) return rateLimited;
       const session = getSessionFromRequest(req);
       if (!session) {
         return NextResponse.json({ error: 'Please sign in first.' }, { status: 401 });

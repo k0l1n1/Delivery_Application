@@ -730,7 +730,11 @@ export default function AdminDashboard() {
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => deleteMenuItem(item.id)}
+                            onClick={() => {
+                              if (window.confirm(`Delete "${item.name}" from the menu?`)) {
+                                deleteMenuItem(item.id);
+                              }
+                            }}
                             title="Delete item"
                             className="p-1 text-noir-400 hover:text-red-600 transition-colors"
                           >
@@ -939,7 +943,11 @@ export default function AdminDashboard() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => deleteOutlet(outlet.id)}
+                            onClick={() => {
+                              if (window.confirm(`Remove outlet "${outlet.name}"?`)) {
+                                deleteOutlet(outlet.id);
+                              }
+                            }}
                             className="px-2.5 py-1 rounded-full text-[10px] font-mono uppercase border border-red-200 text-red-600 hover:bg-red-50"
                           >
                             Remove
@@ -1079,7 +1087,11 @@ export default function AdminDashboard() {
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => deleteCoupon(c.id)}
+                            onClick={() => {
+                              if (window.confirm(`Delete coupon "${c.code}"?`)) {
+                                deleteCoupon(c.id);
+                              }
+                            }}
                             title="Delete coupon"
                             className="p-1 text-noir-400 hover:text-red-600 transition-colors"
                           >
@@ -1309,7 +1321,11 @@ export default function AdminDashboard() {
 
                               <button
                                 type="button"
-                                onClick={() => removeDeliveryLocation(loc)}
+                                onClick={() => {
+                                  if (window.confirm(`Remove delivery location "${loc}"?`)) {
+                                    removeDeliveryLocation(loc);
+                                  }
+                                }}
                                 title={`Remove ${loc}`}
                                 className="p-2 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors"
                               >
