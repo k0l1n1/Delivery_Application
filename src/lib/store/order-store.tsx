@@ -5,6 +5,7 @@ import { Order, OrderStatus } from '@/types/database';
 
 interface OrderContextType {
   orders: Order[];
+  isLoaded: boolean;
   createOrder: (orderData: Omit<Order, 'id' | 'created_at' | 'updated_at'>) => Order;
   getOrderById: (orderId: string) => Order | undefined;
   updateOrderStatus: (orderId: string, newStatus: OrderStatus) => void;
@@ -15,6 +16,7 @@ const OrderContext = createContext<OrderContextType | undefined>(undefined);
 
 export function OrderProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const lastMutationAtRef = useRef<number>(0);
 
   const fetchLatestOrders = useCallback(() => {
@@ -44,6 +46,8 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // ignore
+    } finally {
+      setIsLoaded(true);
     }
 
     fetchLatestOrders();
@@ -159,6 +163,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     <OrderContext.Provider
       value={{
         orders,
+        isLoaded,
         createOrder,
         getOrderById,
         updateOrderStatus,

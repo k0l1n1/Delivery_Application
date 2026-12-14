@@ -7,7 +7,13 @@ import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useMenu } from '@/lib/store/menu-store';
 import { OrderStatus } from '@/types/database';
-import { formatCurrency, formatDate, getOrderStages, isPickupOrder } from '@/lib/utils';
+import {
+  formatCurrency,
+  formatDate,
+  getOrderStages,
+  isPickupOrder,
+  updateUrlParams,
+} from '@/lib/utils';
 import {
   ShieldCheck,
   Plus,
@@ -63,7 +69,36 @@ export default function AdminDashboard() {
     toggleCoupon,
   } = useMenu();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeTab, setActiveTabState] = useState<AdminTab>('overview');
+  const setActiveTab = (tab: AdminTab) => {
+    setActiveTabState(tab);
+    updateUrlParams({ tab: tab === 'overview' ? null : tab });
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const validTabs: AdminTab[] = [
+      'overview',
+      'menu',
+      'canteens',
+      'locations',
+      'coupons',
+      'announcements',
+      'orders',
+      'storefront',
+    ];
+    const syncTabFromUrl = () => {
+      const urlTab = new URLSearchParams(window.location.search).get('tab') as AdminTab | null;
+      if (urlTab && validTabs.includes(urlTab)) {
+        setActiveTabState(urlTab);
+      } else {
+        setActiveTabState('overview');
+      }
+    };
+    syncTabFromUrl();
+    window.addEventListener('popstate', syncTabFromUrl);
+    return () => window.removeEventListener('popstate', syncTabFromUrl);
+  }, []);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [menuSearch, setMenuSearch] = useState('');
   const [isAddingOutlet, setIsAddingOutlet] = useState(false);
@@ -292,7 +327,11 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (!isLoading && (!user || user.role !== 'admin')) {
-      router.replace('/auth/login?redirect=/admin/dashboard');
+      const current =
+        typeof window !== 'undefined'
+          ? window.location.pathname + window.location.search
+          : '/admin/dashboard';
+      router.replace(`/auth/login?redirect=${encodeURIComponent(current)}`);
     }
   }, [isLoading, user, router]);
 

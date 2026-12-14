@@ -8,7 +8,7 @@ import { useOrders } from '@/lib/store/order-store';
 import { useCart } from '@/lib/store/cart-store';
 import { useMenu } from '@/lib/store/menu-store';
 import FoodItemCard from '@/components/restaurant/FoodItemCard';
-import { formatCurrency, formatDate, isPickupOrder } from '@/lib/utils';
+import { formatCurrency, formatDate, isPickupOrder, updateUrlParams } from '@/lib/utils';
 import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
 import {
   Building2,
@@ -24,7 +24,7 @@ import {
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, addresses, setSingleAddress, deleteAddress, setDefaultAddress, logout, deleteAccount } = useAuth();
+  const { user, isLoading: authLoading, addresses, setSingleAddress, deleteAddress, setDefaultAddress, logout, deleteAccount } = useAuth();
   const { orders } = useOrders();
   const userOrders = user
     ? orders.filter((order) => order.user_id === user.id)
@@ -36,7 +36,26 @@ export default function ProfilePage() {
     deliveryLocations.includes(addr.building_name)
   );
 
-  const [activeTab, setActiveTab] = useState<'orders' | 'addresses' | 'favorites'>('orders');
+  const [activeTab, setActiveTabState] = useState<'orders' | 'addresses' | 'favorites'>('orders');
+  const setActiveTab = (tab: 'orders' | 'addresses' | 'favorites') => {
+    setActiveTabState(tab);
+    updateUrlParams({ tab: tab === 'orders' ? null : tab });
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromUrl = () => {
+      const urlTab = new URLSearchParams(window.location.search).get('tab');
+      if (urlTab === 'addresses' || urlTab === 'favorites' || urlTab === 'orders') {
+        setActiveTabState(urlTab);
+      } else if (window.location.hash === '#orders') {
+        setActiveTabState('orders');
+      }
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
@@ -75,6 +94,14 @@ export default function ProfilePage() {
           restaurant: { id: r.id, name: r.name, delivery_fee: r.delivery_fee },
         }))
     );
+
+  if (authLoading) {
+    return (
+      <div className="max-w-xl mx-auto py-24 px-4 text-center">
+        <p className="text-xs font-mono text-noir-500 animate-pulse">Loading profile...</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

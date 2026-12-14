@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { MOCK_CATEGORIES } from '@/lib/data/mock-data';
 import { useMenu } from '@/lib/store/menu-store';
+import { updateUrlParams } from '@/lib/utils';
 import FoodItemCard from '@/components/restaurant/FoodItemCard';
 import {
   Search,
@@ -11,23 +12,37 @@ import {
 
 export default function HomePage() {
   const { restaurants, coupons, siteSettings } = useMenu();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [searchQuery, setSearchQueryState] = useState('');
+  const [selectedCategory, setSelectedCategoryState] = useState<string>('all');
+
+  const setSearchQuery = (val: string) => {
+    setSearchQueryState(val);
+    updateUrlParams({ q: val.trim() ? val : null });
+  };
+
+  const setSelectedCategory = (cat: string) => {
+    setSelectedCategoryState(cat);
+    updateUrlParams({ category: cat === 'all' ? null : cat });
+  };
 
   useEffect(() => {
-    const handleUrlCategory = () => {
+    const handleUrlState = () => {
       if (typeof window !== 'undefined') {
         const params = new URLSearchParams(window.location.search);
         const cat = params.get('category');
         if (cat && ['combo', 'non-veg', 'veg', 'drinks', 'snacks', 'all'].includes(cat)) {
-          setSelectedCategory(cat);
+          setSelectedCategoryState(cat);
+        } else {
+          setSelectedCategoryState('all');
         }
+        const q = params.get('q');
+        setSearchQueryState(q || '');
       }
     };
 
-    handleUrlCategory();
-    window.addEventListener('popstate', handleUrlCategory);
-    return () => window.removeEventListener('popstate', handleUrlCategory);
+    handleUrlState();
+    window.addEventListener('popstate', handleUrlState);
+    return () => window.removeEventListener('popstate', handleUrlState);
   }, []);
 
   // Flatten all campus food items from active outlets
@@ -153,18 +168,17 @@ export default function HomePage() {
           .filter((c) => c.is_active)
           .map(
             (c) =>
-              `Use code ${c.code} for ${
-                c.discount_type === 'percentage'
-                  ? `${c.discount_value}% OFF`
-                  : `₹${Math.round(c.discount_value / 100)} OFF`
+              `Use code ${c.code} for ${c.discount_type === 'percentage'
+                ? `${c.discount_value}% OFF`
+                : `₹${Math.round(c.discount_value / 100)} OFF`
               }${c.min_order_amount > 0 ? ` on orders above ₹${Math.round(c.min_order_amount / 100)}` : ''}`
           );
         const customAnnouncements =
           Array.isArray(siteSettings.announcementMessages) && siteSettings.announcementMessages.length > 0
             ? siteSettings.announcementMessages.filter((m) => m.trim())
             : siteSettings.announcementText?.trim()
-            ? [siteSettings.announcementText.trim()]
-            : [];
+              ? [siteSettings.announcementText.trim()]
+              : [];
         const tickerItems = [...customAnnouncements, ...activeCouponTexts];
         if (tickerItems.length === 0) return null;
         const tickerLine = tickerItems.join('   •   ');
@@ -190,8 +204,8 @@ export default function HomePage() {
           <button
             onClick={() => setSelectedCategory('all')}
             className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === 'all'
-                ? 'bg-[#F5C443] text-[#1A1714] shadow-xs'
-                : 'bg-white dark:bg-[#121212] text-[#6B655D] dark:text-noir-300 hover:text-[#1A1714] dark:hover:text-white border border-[#E8E2D5] dark:border-noir-800 hover:border-[#D5CCB8] dark:hover:border-noir-700'
+              ? 'bg-[#F5C443] text-[#1A1714] shadow-xs'
+              : 'bg-white dark:bg-[#121212] text-[#6B655D] dark:text-noir-300 hover:text-[#1A1714] dark:hover:text-white border border-[#E8E2D5] dark:border-noir-800 hover:border-[#D5CCB8] dark:hover:border-noir-700'
               }`}
           >
             All
@@ -201,8 +215,8 @@ export default function HomePage() {
               key={cat.id}
               onClick={() => setSelectedCategory(cat.slug)}
               className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${selectedCategory === cat.slug
-                  ? 'bg-[#F5C443] text-[#1A1714] shadow-xs'
-                  : 'bg-white dark:bg-[#121212] text-[#6B655D] dark:text-noir-300 hover:text-[#1A1714] dark:hover:text-white border border-[#E8E2D5] dark:border-noir-800 hover:border-[#D5CCB8] dark:hover:border-noir-700'
+                ? 'bg-[#F5C443] text-[#1A1714] shadow-xs'
+                : 'bg-white dark:bg-[#121212] text-[#6B655D] dark:text-noir-300 hover:text-[#1A1714] dark:hover:text-white border border-[#E8E2D5] dark:border-noir-800 hover:border-[#D5CCB8] dark:hover:border-noir-700'
                 }`}
             >
               {cat.name}

@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useMenu } from '@/lib/store/menu-store';
 import FoodItemCard from '@/components/restaurant/FoodItemCard';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, updateUrlParams } from '@/lib/utils';
 import {
   Star,
   Clock,
@@ -22,8 +22,30 @@ export default function RestaurantDetailPage() {
   const { restaurants } = useMenu();
 
   const restaurant = restaurants.find((r) => r.slug === slug) || restaurants[0];
-  const [activeMenuTab, setActiveMenuTab] = useState<string>('all');
-  const [filterVegOnly, setFilterVegOnly] = useState<boolean>(false);
+  const [activeMenuTab, setActiveMenuTabState] = useState<string>('all');
+  const [filterVegOnly, setFilterVegOnlyState] = useState<boolean>(false);
+
+  const setActiveMenuTab = (tab: string) => {
+    setActiveMenuTabState(tab);
+    updateUrlParams({ tab: tab === 'all' ? null : tab });
+  };
+
+  const setFilterVegOnly = (veg: boolean) => {
+    setFilterVegOnlyState(veg);
+    updateUrlParams({ veg: veg ? '1' : null });
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      setActiveMenuTabState(params.get('tab') || 'all');
+      setFilterVegOnlyState(params.get('veg') === '1');
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
 
   const menuCategories = Array.from(
     new Set((restaurant.items || []).map((i) => i.category_name || 'All Items'))

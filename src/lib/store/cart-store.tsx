@@ -17,6 +17,7 @@ interface CartContextType {
   discountAmount: number; // in paise
   totalAmount: number; // in paise
   itemCount: number;
+  isLoaded: boolean;
   addItem: (
     item: FoodItem,
     restaurant: { id: string; name: string; delivery_fee: number },
@@ -39,6 +40,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [restaurantName, setRestaurantName] = useState<string | null>(null);
   const [restaurantDeliveryFee, setRestaurantDeliveryFee] = useState<number>(1000);
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [isLoaded, setIsLoaded] = useState<boolean>(false);
 
   // Restore cart on mount
   useEffect(() => {
@@ -56,6 +58,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // ignore
+    } finally {
+      setIsLoaded(true);
     }
   }, []);
 
@@ -139,6 +143,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   // Persist cart
   useEffect(() => {
+    if (!isLoaded) return;
     try {
       localStorage.setItem(
         'noir_cart',
@@ -356,6 +361,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         discountAmount,
         totalAmount,
         itemCount,
+        isLoaded,
         addItem,
         removeItem,
         updateQuantity,

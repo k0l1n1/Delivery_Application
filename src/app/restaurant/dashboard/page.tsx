@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useMenu } from '@/lib/store/menu-store';
 import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
 import { FoodItem } from '@/types/database';
-import { formatCurrency, isPickupOrder } from '@/lib/utils';
+import { formatCurrency, isPickupOrder, updateUrlParams } from '@/lib/utils';
 import {
   Store,
   ChefHat,
@@ -21,11 +21,39 @@ export default function RestaurantOwnerDashboard() {
   const { orders, updateOrderStatus } = useOrders();
   const { restaurants, addMenuItem, updateMenuItem, deleteMenuItem: removeMenuItem } = useMenu();
 
-  const [selectedOutletId, setSelectedOutletId] = useState<string>('');
+  const [selectedOutletId, setSelectedOutletIdState] = useState<string>('');
   const restaurant =
     restaurants.find((r) => r.id === selectedOutletId) || restaurants[0] || MOCK_RESTAURANTS[0];
   const items = restaurant.items || [];
-  const [activeTab, setActiveTab] = useState<'orders' | 'menu' | 'analytics'>('orders');
+  const [activeTab, setActiveTabState] = useState<'orders' | 'menu' | 'analytics'>('orders');
+
+  const setActiveTab = (tab: 'orders' | 'menu' | 'analytics') => {
+    setActiveTabState(tab);
+    updateUrlParams({ tab: tab === 'orders' ? null : tab });
+  };
+
+  const setSelectedOutletId = (outletId: string) => {
+    setSelectedOutletIdState(outletId);
+    updateUrlParams({ outlet: outletId || null });
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const urlTab = params.get('tab');
+      if (urlTab === 'orders' || urlTab === 'menu' || urlTab === 'analytics') {
+        setActiveTabState(urlTab);
+      } else {
+        setActiveTabState('orders');
+      }
+      const outlet = params.get('outlet');
+      if (outlet) setSelectedOutletIdState(outlet);
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
 
   const [isAddItemOpen, setIsAddItemOpen] = useState(false);
   const [newItemName, setNewItemName] = useState('');

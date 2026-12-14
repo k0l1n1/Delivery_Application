@@ -7,7 +7,7 @@ import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useMenu } from '@/lib/store/menu-store';
-import { formatCurrency, generateOrderNumber, validatePhoneNumber } from '@/lib/utils';
+import { formatCurrency, generateOrderNumber, validatePhoneNumber, updateUrlParams } from '@/lib/utils';
 import { PaymentMethod } from '@/types/database';
 import {
   CreditCard,
@@ -37,6 +37,7 @@ export default function CheckoutPage() {
     taxAmount,
     discountAmount,
     totalAmount,
+    isLoaded: cartLoaded,
     clearCart,
   } = useCart();
   const { addresses, setSingleAddress, user, isLoading: authLoading } = useAuth();
@@ -49,6 +50,19 @@ export default function CheckoutPage() {
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
   const [alternatePhone, setAlternatePhone] = useState('');
   const [fulfillmentType, setFulfillmentType] = useState<'delivery' | 'pickup'>('delivery');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromUrl = () => {
+      const mode = new URLSearchParams(window.location.search).get('mode');
+      if (mode === 'pickup' || mode === 'delivery') {
+        setFulfillmentType(mode);
+      }
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     addresses[0]?.id || ''
   );
@@ -93,11 +107,11 @@ export default function CheckoutPage() {
     }
   }, [authLoading, user, router]);
 
-  if (authLoading) {
+  if (authLoading || !cartLoaded) {
     return (
       <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-4">
         <Loader2 className="w-6 h-6 animate-spin mx-auto text-noir-400" />
-        <p className="text-xs font-mono text-noir-500">Checking authentication...</p>
+        <p className="text-xs font-mono text-noir-500">Loading checkout...</p>
       </div>
     );
   }
@@ -437,6 +451,7 @@ export default function CheckoutPage() {
                 type="button"
                 onClick={() => {
                   setFulfillmentType('delivery');
+                  updateUrlParams({ mode: null });
                   setFieldErrors((prev) => ({ ...prev, address: undefined }));
                 }}
                 className={`py-2.5 px-3 rounded-2xl border text-xs font-semibold transition-all ${
@@ -451,6 +466,7 @@ export default function CheckoutPage() {
                 type="button"
                 onClick={() => {
                   setFulfillmentType('pickup');
+                  updateUrlParams({ mode: 'pickup' });
                   setFieldErrors((prev) => ({ ...prev, address: undefined }));
                 }}
                 className={`py-2.5 px-3 rounded-2xl border text-xs font-semibold transition-all ${

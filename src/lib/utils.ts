@@ -163,3 +163,20 @@ export function getOrderStages(
     { key: 'delivered', label: 'Delivered to Doorstep', desc: 'Handed over at your desk / door' },
   ];
 }
+
+/**
+ * Update URL query parameters in-place without triggering a navigation reset.
+ */
+export function updateUrlParams(updates: Record<string, string | null | undefined>) {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  for (const [k, v] of Object.entries(updates)) {
+    if (v === null || v === undefined || v === '') {
+      url.searchParams.delete(k);
+    } else {
+      url.searchParams.set(k, v);
+    }
+  }
+  const next = url.pathname + url.search + url.hash;
+  window.history.replaceState(null, '', next);
+}

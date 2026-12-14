@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
-import { formatCurrency, formatDate, isPickupOrder } from '@/lib/utils';
+import { formatCurrency, formatDate, isPickupOrder, updateUrlParams } from '@/lib/utils';
 import {
   Bike,
   CheckCircle,
@@ -15,7 +15,27 @@ export default function DeliveryDashboard() {
   const { orders, updateOrderStatus } = useOrders();
 
   const [isAvailable, setIsAvailable] = useState(true);
-  const [activeTab, setActiveTab] = useState<'deliveries' | 'earnings'>('deliveries');
+  const [activeTab, setActiveTabState] = useState<'deliveries' | 'earnings'>('deliveries');
+
+  const setActiveTab = (tab: 'deliveries' | 'earnings') => {
+    setActiveTabState(tab);
+    updateUrlParams({ tab: tab === 'deliveries' ? null : tab });
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromUrl = () => {
+      const urlTab = new URLSearchParams(window.location.search).get('tab');
+      if (urlTab === 'deliveries' || urlTab === 'earnings') {
+        setActiveTabState(urlTab);
+      } else {
+        setActiveTabState('deliveries');
+      }
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
 
   // Orders that need courier action (exclude restaurant self-pickup orders)
   const availableOrders = orders.filter(

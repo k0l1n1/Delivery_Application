@@ -21,7 +21,7 @@ import {
 export default function OrderTrackingPage() {
   const params = useParams();
   const orderId = params?.id as string;
-  const { getOrderById, updateOrderStatus } = useOrders();
+  const { getOrderById, updateOrderStatus, isLoaded: ordersLoaded } = useOrders();
   const { role } = useAuth();
   const { siteSettings } = useMenu();
 
@@ -35,6 +35,13 @@ export default function OrderTrackingPage() {
   }, [orderId, getOrderById]);
 
   if (!order) {
+    if (!ordersLoaded) {
+      return (
+        <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-3">
+          <p className="text-xs font-mono text-noir-500 animate-pulse">Loading order details...</p>
+        </div>
+      );
+    }
     return (
       <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-4">
         <h2 className="text-xl font-bold">Order Not Found</h2>
