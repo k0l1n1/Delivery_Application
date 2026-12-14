@@ -101,7 +101,7 @@ export default function ProfilePage() {
       {/* Header Info */}
       <div className="bg-white rounded-3xl border border-noir-200 p-6 sm:p-8 shadow-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-black text-white font-mono text-xl font-bold flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full bg-[#F5C443] text-[#1A1714] font-mono text-xl font-bold flex items-center justify-center">
             {user.full_name.charAt(0)}
           </div>
           <div className="space-y-1">
@@ -179,7 +179,7 @@ export default function ProfilePage() {
       <div className="flex items-center gap-2 border-b border-noir-200 pb-3">
         <button
           onClick={() => setActiveTab('orders')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${activeTab === 'orders' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
+          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${activeTab === 'orders' ? 'bg-[#F5C443] text-[#1A1714]' : 'text-[#6B655D] hover:bg-[#F2EFE7]'
             }`}
         >
           <Package className="w-4 h-4" />
@@ -187,7 +187,7 @@ export default function ProfilePage() {
         </button>
         <button
           onClick={() => setActiveTab('addresses')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${activeTab === 'addresses' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
+          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${activeTab === 'addresses' ? 'bg-[#F5C443] text-[#1A1714]' : 'text-[#6B655D] hover:bg-[#F2EFE7]'
             }`}
         >
           <Building2 className="w-4 h-4" />
@@ -195,7 +195,7 @@ export default function ProfilePage() {
         </button>
         <button
           onClick={() => setActiveTab('favorites')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${activeTab === 'favorites' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
+          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition-colors ${activeTab === 'favorites' ? 'bg-[#F5C443] text-[#1A1714]' : 'text-[#6B655D] hover:bg-[#F2EFE7]'
             }`}
         >
           <Heart className="w-4 h-4" />

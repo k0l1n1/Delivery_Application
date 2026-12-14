@@ -70,7 +70,7 @@ export default function SignupPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3.5 bg-white dark:bg-[#121212] p-6 rounded-3xl border border-noir-200 dark:border-noir-800 shadow-subtle">
+      <form onSubmit={handleSubmit} className="space-y-3.5 bg-white p-6 rounded-3xl border border-[#E8E2D5] shadow-subtle">
         <input
           type="text"
           required
@@ -111,7 +111,7 @@ export default function SignupPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-3.5 rounded-full bg-black text-white dark:bg-white dark:text-black hover:bg-noir-800 dark:hover:bg-noir-200 text-xs font-semibold tracking-wide transition-colors flex items-center justify-center gap-2 mt-1"
+          className="w-full py-3.5 rounded-full bg-[#F5C443] text-[#1A1714] hover:bg-[#EAB32E] text-xs font-semibold tracking-wide transition-colors flex items-center justify-center gap-2 mt-1"
         >
           <span>{loading ? 'Creating Membership...' : 'Create Account'}</span>
           <ArrowRight className="w-3.5 h-3.5" />

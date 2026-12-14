@@ -15,10 +15,10 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
   return (
     <Link
       href={`/restaurants/${restaurant.slug}`}
-      className="group block bg-white dark:bg-noir-900 rounded-2xl border border-noir-200 dark:border-noir-800 overflow-hidden hover:border-black dark:hover:border-noir-500 transition-smooth shadow-subtle hover:shadow-premium"
+      className="group block bg-white rounded-3xl border border-[#E8E2D5] overflow-hidden hover:border-[#D5CCB8] transition-smooth shadow-subtle hover:shadow-premium"
     >
       {/* Cover Image Container */}
-      <div className="relative h-52 w-full overflow-hidden bg-noir-100 dark:bg-noir-800">
+      <div className="relative h-48 w-full overflow-hidden bg-[#F2EFE7]">
         <Image
           src={restaurant.cover_image}
           alt={restaurant.name}
@@ -34,8 +34,8 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
             {restaurant.price_range}
           </span>
           {restaurant.is_verified && (
-            <span className="bg-white/90 dark:bg-[#121212]/90 backdrop-blur-md text-black dark:text-white text-[11px] font-mono px-2 py-1 rounded-full flex items-center gap-1 border border-noir-200 dark:border-noir-700">
-              <ShieldCheck className="w-3 h-3 text-black" />
+            <span className="bg-[#F5C443] text-[#1A1714] text-[10px] font-mono font-bold uppercase px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
+              <ShieldCheck className="w-3 h-3 text-[#1A1714]" />
               Verified
             </span>
           )}
@@ -49,10 +49,10 @@ export default function RestaurantCard({ restaurant }: RestaurantCardProps) {
             </span>
           </div>
 
-          <div className="flex items-center gap-1 bg-white text-black px-2.5 py-1 rounded-full font-mono font-bold shadow-sm">
-            <Star className="w-3 h-3 fill-black text-black" />
+          <div className="flex items-center gap-1 bg-white text-[#1A1714] px-2.5 py-1 rounded-full font-mono font-bold shadow-sm">
+            <Star className="w-3 h-3 fill-[#F5C443] text-[#F5C443]" />
             <span>{restaurant.rating.toFixed(1)}</span>
-            <span className="text-[10px] text-noir-500 font-normal">({restaurant.rating_count})</span>
+            <span className="text-[10px] text-[#6B655D] font-normal">({restaurant.rating_count})</span>
           </div>
         </div>
       </div>

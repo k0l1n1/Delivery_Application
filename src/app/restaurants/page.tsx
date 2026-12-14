@@ -80,30 +80,32 @@ function RestaurantListingContent() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Title & Search Bar */}
-      <div className="space-y-4">
-        <span className="text-xs font-mono uppercase tracking-widest text-noir-500">Millet Cafe Outlets</span>
-        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-black">
-          Kitchens & Outlets
-        </h1>
-        <p className="text-sm text-noir-600 max-w-xl">
-          Order organic grain bowls, warm wraps, and cold-pressed drinks delivered straight to your building.
-        </p>
+      <div className="bg-[#F2EFE7] border border-[#E8E2D5] rounded-3xl p-6 space-y-4">
+        <div>
+          <span className="text-xs font-mono uppercase tracking-widest text-[#6B655D]">Millet Cafe Outlets</span>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#1A1714] mt-1">
+            Kitchens & Outlets
+          </h1>
+          <p className="text-xs sm:text-sm text-[#6B655D] max-w-xl mt-1">
+            Order organic grain bowls, warm wraps, and cold-pressed drinks delivered straight to your building.
+          </p>
+        </div>
 
         {/* Search & Sort Controls */}
-        <div className="flex flex-col sm:flex-row gap-3 pt-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-noir-400" />
+        <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          <div className="relative flex-1 flex items-center bg-white rounded-full border border-[#E8E2D5] p-1 shadow-subtle focus-within:border-[#F5C443]">
+            <Search className="ml-3 w-4 h-4 text-noir-400 flex-shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search dishes, bowls, wraps, coffee, juices..."
-              className="w-full pl-11 pr-4 py-3 rounded-full border border-noir-300 bg-noir-50 focus:bg-white focus:outline-none focus:border-black text-sm text-black placeholder:text-noir-400 transition-all"
+              className="flex-1 px-3 py-2 bg-transparent focus:outline-none text-sm text-[#1A1714] placeholder:text-noir-400"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-noir-400 hover:text-black"
+                className="mr-2 text-noir-400 hover:text-black"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -192,8 +194,8 @@ function RestaurantListingContent() {
           onClick={() => setSelectedCategory('all')}
           className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
             selectedCategory === 'all'
-              ? 'bg-black text-white'
-              : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+              ? 'bg-[#F5C443] text-[#1A1714]'
+              : 'bg-white border border-[#E8E2D5] text-[#6B655D] hover:bg-[#F2EFE7]'
           }`}
         >
           All
@@ -204,8 +206,8 @@ function RestaurantListingContent() {
             onClick={() => setSelectedCategory(cat.slug)}
             className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
               selectedCategory === cat.slug
-                ? 'bg-black text-white'
-                : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
+                ? 'bg-[#F5C443] text-[#1A1714]'
+                : 'bg-white border border-[#E8E2D5] text-[#6B655D] hover:bg-[#F2EFE7]'
             }`}
           >
             {cat.name}

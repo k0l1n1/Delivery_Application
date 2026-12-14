@@ -81,7 +81,7 @@ export default function OrderTrackingPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Top Banner & Simulation Control */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-noir-200 pb-6">
+      <div className="bg-[#F2EFE7] border border-[#E8E2D5] rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs uppercase tracking-widest text-noir-500">

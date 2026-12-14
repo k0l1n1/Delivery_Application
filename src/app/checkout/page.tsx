@@ -333,7 +333,7 @@ export default function CheckoutPage() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-black text-white flex items-center justify-center text-xs font-mono">
+                <div className="w-6 h-6 rounded-full bg-[#F5C443] text-[#1A1714] font-bold flex items-center justify-center text-xs font-mono">
                   1
                 </div>
                 <h3 className="font-bold text-sm text-black">Delivery Location & Desk</h3>
@@ -395,7 +395,7 @@ export default function CheckoutPage() {
               }`}
           >
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-black text-white flex items-center justify-center text-xs font-mono">
+              <div className="w-6 h-6 rounded-full bg-[#F5C443] text-[#1A1714] font-bold flex items-center justify-center text-xs font-mono">
                 2
               </div>
               <h3 className="font-bold text-sm text-black">Recipient Details & Notes</h3>
@@ -511,7 +511,7 @@ export default function CheckoutPage() {
           {/* Step 3: Payment Method */}
           <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-4">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-black text-white flex items-center justify-center text-xs font-mono">
+              <div className="w-6 h-6 rounded-full bg-[#F5C443] text-[#1A1714] font-bold flex items-center justify-center text-xs font-mono">
                 3
               </div>
               <h3 className="font-bold text-sm text-black">Payment Method</h3>
