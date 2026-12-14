@@ -2,7 +2,6 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
 import { useMenu } from '@/lib/store/menu-store';
 
 export default function Footer() {
@@ -82,11 +81,6 @@ export default function Footer() {
               <li>
                 <Link href="/checkout" className="hover:text-black dark:hover:text-white transition-colors">
                   Checkout & Payment
-                </Link>
-              </li>
-              <li className="pt-2">
-                <Link href="/restaurant/dashboard" className="text-xs text-noir-500 dark:text-noir-400 hover:text-black dark:hover:text-white transition-colors flex items-center gap-1">
-                  Staff & Kitchen Portal <ArrowUpRight className="w-3 h-3 text-noir-400" />
                 </Link>
               </li>
             </ul>

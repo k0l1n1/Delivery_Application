@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { formatCurrency, formatDate, isPickupOrder, updateUrlParams } from '@/lib/utils';
@@ -13,10 +14,12 @@ import {
   Bike,
   CheckCircle,
   Package,
+  Loader2,
 } from 'lucide-react';
 
 export default function DeliveryDashboard() {
-  const { user } = useAuth();
+  const router = useRouter();
+  const { user, isLoading } = useAuth();
   const { orders, updateOrderStatus } = useOrders();
 
   const [isAvailable, setIsAvailableState] = useState(true);
@@ -59,7 +62,31 @@ export default function DeliveryDashboard() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  usePreserveScroll(true);
+  const canAccessDelivery = user?.role === 'delivery_partner' || user?.role === 'admin';
+
+  useEffect(() => {
+    if (!isLoading && !canAccessDelivery) {
+      if (user) {
+        router.replace('/');
+      } else {
+        const current =
+          typeof window !== 'undefined'
+            ? window.location.pathname + window.location.search
+            : '/delivery/dashboard';
+        router.replace(`/auth/login?redirect=${encodeURIComponent(current)}`);
+      }
+    }
+  }, [isLoading, canAccessDelivery, user, router]);
+
+  usePreserveScroll(!isLoading && canAccessDelivery);
+
+  if (isLoading || !canAccessDelivery) {
+    return (
+      <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-4">
+        <Loader2 className="w-6 h-6 animate-spin mx-auto text-noir-400" />
+      </div>
+    );
+  }
 
   // Orders that need courier action (exclude restaurant self-pickup orders)
   const availableOrders = orders.filter(

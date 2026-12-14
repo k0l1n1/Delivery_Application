@@ -31,6 +31,27 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
 
+    const routeForRole = (userRole: string) => {
+      if (userRole === 'admin') {
+        return redirectPath !== '/' ? redirectPath : '/admin/dashboard';
+      }
+      if (userRole === 'restaurant_owner') {
+        return redirectPath !== '/' && !redirectPath.startsWith('/admin')
+          ? redirectPath
+          : '/restaurant/dashboard';
+      }
+      if (userRole === 'delivery_partner') {
+        return redirectPath !== '/' && !redirectPath.startsWith('/admin')
+          ? redirectPath
+          : '/delivery/dashboard';
+      }
+      const isStaffRoute =
+        redirectPath.startsWith('/admin') ||
+        redirectPath.startsWith('/restaurant/') ||
+        redirectPath.startsWith('/delivery/');
+      return isStaffRoute ? '/' : redirectPath;
+    };
+
     const trimmed = identifier.trim();
     const looksLikeUsername =
       Boolean(trimmed) && !trimmed.includes('@') && !/^[\d+\s()-]+$/.test(trimmed);
@@ -39,11 +60,7 @@ export default function LoginPage() {
       setLoading(true);
       try {
         const loggedInProfile = await login({ username: trimmed, password });
-        if (loggedInProfile.role === 'admin') {
-          router.push(redirectPath !== '/' ? redirectPath : '/admin/dashboard');
-        } else {
-          router.replace(redirectPath.startsWith('/admin') ? '/' : redirectPath);
-        }
+        router.push(routeForRole(loggedInProfile.role));
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Invalid username or password.');
       } finally {
@@ -61,11 +78,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const loggedInProfile = await login({ ...result.credentials, password }, 'customer');
-      if (loggedInProfile.role === 'admin') {
-        router.push(redirectPath !== '/' ? redirectPath : '/admin/dashboard');
-      } else {
-        router.replace(redirectPath.startsWith('/admin') ? '/' : redirectPath);
-      }
+      router.replace(routeForRole(loggedInProfile.role));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No account found. Please create an account first.');
     } finally {

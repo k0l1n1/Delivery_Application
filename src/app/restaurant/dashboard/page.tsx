@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useMenu } from '@/lib/store/menu-store';
@@ -19,10 +20,12 @@ import {
   Trash2,
   Building2,
   Package,
+  Loader2,
 } from 'lucide-react';
 
 export default function RestaurantOwnerDashboard() {
-  const { user } = useAuth();
+  const router = useRouter();
+  const { user, isLoading } = useAuth();
   const { orders, updateOrderStatus } = useOrders();
   const { restaurants, addMenuItem, updateMenuItem, deleteMenuItem: removeMenuItem } = useMenu();
 
@@ -78,7 +81,31 @@ export default function RestaurantOwnerDashboard() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  usePreserveScroll(true);
+  const canAccessKitchen = user?.role === 'restaurant_owner' || user?.role === 'admin';
+
+  useEffect(() => {
+    if (!isLoading && !canAccessKitchen) {
+      if (user) {
+        router.replace('/');
+      } else {
+        const current =
+          typeof window !== 'undefined'
+            ? window.location.pathname + window.location.search
+            : '/restaurant/dashboard';
+        router.replace(`/auth/login?redirect=${encodeURIComponent(current)}`);
+      }
+    }
+  }, [isLoading, canAccessKitchen, user, router]);
+
+  usePreserveScroll(!isLoading && canAccessKitchen);
+
+  if (isLoading || !canAccessKitchen) {
+    return (
+      <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-4">
+        <Loader2 className="w-6 h-6 animate-spin mx-auto text-noir-400" />
+      </div>
+    );
+  }
 
   const [isAddItemOpen, setIsAddItemOpen] = useState(false);
   const [newItemName, setNewItemName] = useState('');
