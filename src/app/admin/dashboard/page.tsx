@@ -447,24 +447,44 @@ export default function AdminDashboard() {
                     </button>
                   </div>
                   <div className="divide-y divide-noir-100 dark:divide-noir-800">
-                    {orders.slice(0, 5).map((o) => (
-                      <Link
-                        key={o.id}
-                        href={`/orders/${o.id}`}
-                        className="py-2.5 flex items-center justify-between text-xs hover:opacity-80 transition-opacity"
-                      >
-                        <div>
-                          <span className="font-mono font-bold text-black dark:text-white">#{o.order_number}</span>
-                          <p className="text-noir-500">
-                            {o.customer_name} • {o.delivery_address.building_name}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <span className="font-mono font-bold text-black dark:text-white">{formatCurrency(o.total_amount)}</span>
-                          <p className="text-[10px] uppercase font-mono text-noir-400">{o.status}</p>
-                        </div>
-                      </Link>
-                    ))}
+                    {orders.slice(0, 5).map((o) => {
+                      const isCompleted = o.status === 'delivered';
+                      const pickup = isPickupOrder(o);
+                      return (
+                        <Link
+                          key={o.id}
+                          href={`/orders/${o.id}`}
+                          className="py-2.5 flex items-center justify-between text-xs hover:opacity-80 transition-opacity"
+                        >
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              {isCompleted && (
+                                <span
+                                  title={pickup ? 'Picked up successfully' : 'Delivered successfully'}
+                                  className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-600 text-white shrink-0"
+                                >
+                                  <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                </span>
+                              )}
+                              <span className="font-mono font-bold text-black dark:text-white">#{o.order_number}</span>
+                            </div>
+                            <p className="text-noir-500">
+                              {o.customer_name} • {o.delivery_address.building_name}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <span className="font-mono font-bold text-black dark:text-white">{formatCurrency(o.total_amount)}</span>
+                            <p
+                              className={`text-[10px] uppercase font-mono ${
+                                isCompleted ? 'text-emerald-600 font-bold' : 'text-noir-400'
+                              }`}
+                            >
+                              {isCompleted && pickup ? 'picked up' : o.status}
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -962,12 +982,32 @@ export default function AdminDashboard() {
                   <tbody className="divide-y divide-noir-100">
                     {orders.map((o) => {
                       const pickup = isPickupOrder(o);
+                      const isCompleted = o.status === 'delivered';
                       const rowStages = getOrderStages(pickup, o.restaurant_name);
                       const selectValue =
                         pickup && o.status === 'out_for_delivery' ? 'ready' : o.status;
                       return (
-                        <tr key={o.id} className="hover:bg-noir-50/50">
-                          <td className="p-4 font-mono font-bold text-black">{o.order_number}</td>
+                        <tr
+                          key={o.id}
+                          className={
+                            isCompleted
+                              ? 'bg-emerald-50/40 hover:bg-emerald-50/70'
+                              : 'hover:bg-noir-50/50'
+                          }
+                        >
+                          <td className="p-4 font-mono font-bold text-black">
+                            <div className="inline-flex items-center gap-2">
+                              {isCompleted && (
+                                <span
+                                  title={pickup ? 'Picked up successfully' : 'Delivered successfully'}
+                                  className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white shrink-0"
+                                >
+                                  <Check className="w-3 h-3 stroke-[3]" />
+                                </span>
+                              )}
+                              <span>{o.order_number}</span>
+                            </div>
+                          </td>
                           <td className="p-4">{o.customer_name}</td>
                           <td className="p-4 font-semibold text-black">
                             {pickup ? (
@@ -983,17 +1023,31 @@ export default function AdminDashboard() {
                           </td>
                           <td className="p-4 font-mono font-bold">{formatCurrency(o.total_amount)}</td>
                           <td className="p-4">
-                            <select
-                              value={selectValue}
-                              onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)}
-                              className="p-1.5 rounded-lg border border-noir-300 text-[11px] font-mono bg-white"
-                            >
-                              {rowStages.map((s) => (
-                                <option key={s.key} value={s.key}>
-                                  {s.label}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="inline-flex items-center gap-2">
+                              <select
+                                value={selectValue}
+                                onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)}
+                                className={`p-1.5 rounded-lg border text-[11px] font-mono ${
+                                  isCompleted
+                                    ? 'border-emerald-500 bg-emerald-50 text-emerald-800 font-semibold'
+                                    : 'border-noir-300 bg-white'
+                                }`}
+                              >
+                                {rowStages.map((s) => (
+                                  <option key={s.key} value={s.key}>
+                                    {s.label}
+                                  </option>
+                                ))}
+                              </select>
+                              {isCompleted && (
+                                <span
+                                  title={pickup ? 'Picked up successfully' : 'Delivered successfully'}
+                                  className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white shrink-0"
+                                >
+                                  <Check className="w-3 h-3 stroke-[3]" />
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="p-4 text-noir-400 font-mono">{formatDate(o.created_at)}</td>
                           <td className="p-4">
