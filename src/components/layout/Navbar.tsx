@@ -44,19 +44,13 @@ export default function Navbar() {
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-[#E8E2D5] dark:border-noir-800 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-3 items-center h-20">
-          {/* Left: Minimal Navigation Links (Menu, Location, About) */}
+          {/* Left: Minimal Navigation Links (Menu, About) */}
           <nav className="flex items-center gap-5 sm:gap-7">
             <Link
               href="/"
               className="text-xs sm:text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
             >
               Menu
-            </Link>
-            <Link
-              href="/restaurants"
-              className="text-xs sm:text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
-            >
-              Location
             </Link>
             <Link
               href="/#about"
