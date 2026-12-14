@@ -341,12 +341,12 @@ export default function AdminDashboard() {
     });
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] bg-[#F6F8FC] dark:bg-[#09090B] flex transition-colors">
-      {/* Left Black Monochrome Sidebar (Collapsible Rail) */}
+    <div className="min-h-[calc(100vh-5rem)] bg-[#FAF8F3] flex transition-colors">
+      {/* Left Sidebar (Collapsible Rail) */}
       <aside
         className={`${
           sidebarOpen ? 'w-56 p-4' : 'w-16 p-2.5 items-center'
-        } shrink-0 bg-black dark:bg-[#0A0A0A] text-white flex flex-col border-r border-noir-800 transition-all duration-200`}
+        } shrink-0 bg-[#1A1714] text-white flex flex-col border-r border-[#2E2923] transition-all duration-200`}
       >
         {/* Vertical Nav */}
         <nav className="space-y-1 w-full">
@@ -361,8 +361,8 @@ export default function AdminDashboard() {
                   sidebarOpen ? 'justify-between px-3' : 'justify-center px-0'
                 } py-2.5 rounded-xl text-xs font-medium transition-all ${
                   isActive
-                    ? 'bg-white/15 text-white'
-                    : 'text-white/65 hover:text-white hover:bg-white/5'
+                    ? 'bg-[#F5C443] text-[#1A1714] font-semibold'
+                    : 'text-white/70 hover:text-white hover:bg-white/10'
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -370,7 +370,11 @@ export default function AdminDashboard() {
                   {sidebarOpen && <span>{nav.label}</span>}
                 </span>
                 {sidebarOpen && typeof nav.count === 'number' && (
-                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-md bg-white/10 text-white/80">
+                  <span
+                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded-md ${
+                      isActive ? 'bg-black/15 text-[#1A1714]' : 'bg-white/10 text-white/80'
+                    }`}
+                  >
                     {nav.count}
                   </span>
                 )}
@@ -383,13 +387,13 @@ export default function AdminDashboard() {
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Minimal Top Utility Bar */}
-        <header className="h-12 px-6 bg-white dark:bg-[#111114] border-b border-noir-200/80 dark:border-noir-800 flex items-center justify-between gap-4">
+        <header className="h-12 px-6 bg-white border-b border-[#E8E2D5] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen((prev) => !prev)}
               aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
               title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-              className="p-1.5 rounded-lg text-noir-500 hover:text-black dark:text-noir-400 dark:hover:text-white hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors"
+              className="p-1.5 rounded-lg text-[#6B655D] hover:text-[#1A1714] hover:bg-[#F2EFE7] transition-colors"
             >
               {sidebarOpen ? (
                 <PanelLeftClose className="w-4 h-4" />
@@ -397,7 +401,7 @@ export default function AdminDashboard() {
                 <PanelLeftOpen className="w-4 h-4" />
               )}
             </button>
-            <span className="text-xs font-semibold text-black dark:text-white">
+            <span className="text-xs font-semibold text-[#1A1714]">
               {navItems.find((n) => n.id === activeTab)?.label}
             </span>
           </div>
@@ -410,7 +414,7 @@ export default function AdminDashboard() {
             <div className="space-y-6">
               {/* Top 4 KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs space-y-1">
+                <div className="bg-white rounded-2xl border border-[#E8E2D5] p-5 shadow-2xs space-y-1">
                   <p className="text-xs font-mono uppercase text-noir-500">Gross Volume</p>
                   <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
                     {formatCurrency(totalRevenue)}
@@ -418,7 +422,7 @@ export default function AdminDashboard() {
                   <p className="text-[11px] text-emerald-600 font-mono">All campus blocks</p>
                 </div>
 
-                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs space-y-1">
+                <div className="bg-white rounded-2xl border border-[#E8E2D5] p-5 shadow-2xs space-y-1">
                   <p className="text-xs font-mono uppercase text-noir-500">Campus Outlets</p>
                   <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
                     {restaurants.length}
@@ -426,7 +430,7 @@ export default function AdminDashboard() {
                   <p className="text-[11px] text-noir-500 font-mono">{siteSettings.brandName} Kitchen</p>
                 </div>
 
-                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs space-y-1">
+                <div className="bg-white rounded-2xl border border-[#E8E2D5] p-5 shadow-2xs space-y-1">
                   <p className="text-xs font-mono uppercase text-noir-500">In Transit Orders</p>
                   <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
                     {orders.filter((o) => o.status === 'out_for_delivery').length}
@@ -434,7 +438,7 @@ export default function AdminDashboard() {
                   <p className="text-[11px] text-noir-500 font-mono">Active on delivery route</p>
                 </div>
 
-                <div className="bg-white dark:bg-[#121216] rounded-2xl border border-noir-200/70 dark:border-noir-800 p-5 shadow-2xs space-y-1">
+                <div className="bg-white rounded-2xl border border-[#E8E2D5] p-5 shadow-2xs space-y-1">
                   <p className="text-xs font-mono uppercase text-noir-500">Total Deliveries</p>
                   <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
                     {orders.length}
