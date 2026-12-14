@@ -116,17 +116,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    try {
-      if (user?.id) {
+    let active = true;
+    const loadAddresses = async () => {
+      try {
+        if (!user?.id) {
+          setAddresses([]);
+          return;
+        }
         const savedAddresses = localStorage.getItem(getAddressKey(user.id));
-        setAddresses(savedAddresses ? JSON.parse(savedAddresses) : []);
-      } else {
-        setAddresses([]);
+        if (savedAddresses) {
+          setAddresses(JSON.parse(savedAddresses));
+        }
+        if (isSupabaseConfigured && user.role !== 'admin') {
+          const res = await fetch('/api/auth/addresses', { cache: 'no-store' });
+          if (res.ok && active) {
+            const json = await res.json();
+            if (Array.isArray(json.addresses)) {
+              setAddresses(json.addresses);
+              localStorage.setItem(getAddressKey(user.id), JSON.stringify(json.addresses));
+            }
+          }
+        }
+      } catch {
+        if (active) setAddresses([]);
       }
-    } catch {
-      setAddresses([]);
-    }
-  }, [user?.id]);
+    };
+    loadAddresses();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.role]);
 
   const login = async (
     credentials: { email?: string; phone?: string; username?: string; password?: string },
@@ -341,6 +360,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     updated.push(newAddr);
     setAddresses(updated);
     localStorage.setItem(getAddressKey(user?.id), JSON.stringify(updated));
+
+    if (isSupabaseConfigured && user?.id) {
+      fetch('/api/auth/addresses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'add', address: newAddr }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (json?.address) {
+            setAddresses((prev) => {
+              const synced = prev.map((a) => (a.id === newAddr.id ? json.address : a));
+              localStorage.setItem(getAddressKey(user.id), JSON.stringify(synced));
+              return synced;
+            });
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const setSingleAddress = (addrData: Omit<Address, 'id' | 'user_id'>) => {
@@ -361,6 +399,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const updated = [newAddr];
     setAddresses(updated);
     localStorage.setItem(getAddressKey(user?.id), JSON.stringify(updated));
+
+    if (isSupabaseConfigured && user?.id) {
+      fetch('/api/auth/addresses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'setSingle', address: newAddr }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (json?.address) {
+            const synced = [json.address];
+            setAddresses(synced);
+            localStorage.setItem(getAddressKey(user.id), JSON.stringify(synced));
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const setDefaultAddress = (id: string) => {
@@ -370,6 +425,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }));
     setAddresses(updated);
     localStorage.setItem(getAddressKey(user?.id), JSON.stringify(updated));
+
+    if (isSupabaseConfigured && user?.id) {
+      fetch('/api/auth/addresses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'setDefault', id }),
+      }).catch(() => {});
+    }
   };
 
   const deleteAddress = (id: string) => {
@@ -379,6 +442,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setAddresses(updated);
     localStorage.setItem(getAddressKey(user?.id), JSON.stringify(updated));
+
+    if (isSupabaseConfigured && user?.id) {
+      fetch('/api/auth/addresses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id }),
+      }).catch(() => {});
+    }
   };
 
   return (

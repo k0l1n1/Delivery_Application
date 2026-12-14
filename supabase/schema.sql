@@ -23,11 +23,15 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 CREATE TABLE IF NOT EXISTS public.addresses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-    label TEXT NOT NULL DEFAULT 'Home' CHECK (label IN ('Home', 'Work', 'Other')),
+    label TEXT NOT NULL DEFAULT 'Delivery Location',
+    building_name TEXT,
+    block_wing TEXT,
+    room_number TEXT,
+    floor TEXT,
     street_address TEXT NOT NULL,
     landmark TEXT,
-    city TEXT NOT NULL DEFAULT 'Mumbai',
-    postal_code TEXT NOT NULL,
+    city TEXT NOT NULL DEFAULT 'Campus',
+    postal_code TEXT DEFAULT '',
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
     is_default BOOLEAN DEFAULT FALSE,
@@ -286,27 +290,98 @@ CREATE INDEX IF NOT EXISTS idx_deliveries_partner ON public.deliveries(delivery_
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.addresses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.restaurants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.restaurant_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.food_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.food_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.food_customizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.carts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cart_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.delivery_partners ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.deliveries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.coupons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.favorites ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
--- Public can read restaurants, food items, categories, reviews, coupons
+-- Ensure existing installations receive campus address columns
+ALTER TABLE public.addresses ADD COLUMN IF NOT EXISTS building_name TEXT;
+ALTER TABLE public.addresses ADD COLUMN IF NOT EXISTS block_wing TEXT;
+ALTER TABLE public.addresses ADD COLUMN IF NOT EXISTS room_number TEXT;
+ALTER TABLE public.addresses ADD COLUMN IF NOT EXISTS floor TEXT;
+ALTER TABLE public.addresses ALTER COLUMN postal_code DROP NOT NULL;
+ALTER TABLE public.addresses DROP CONSTRAINT IF EXISTS addresses_label_check;
+
+-- Public read policies for store catalog & reviews
+DROP POLICY IF EXISTS "Public read restaurants" ON public.restaurants;
 CREATE POLICY "Public read restaurants" ON public.restaurants FOR SELECT USING (true);
-CREATE POLICY "Public read food categories" ON public.food_categories FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Public read food categories" ON public.food_categories;
+CREATE POLICY "Public read food categories" ON public.food_categories FOR SELECT USING (slug <> '__site_settings__');
+
+DROP POLICY IF EXISTS "Public read food items" ON public.food_items;
 CREATE POLICY "Public read food items" ON public.food_items FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Public read food customizations" ON public.food_customizations;
 CREATE POLICY "Public read food customizations" ON public.food_customizations FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Public read coupons" ON public.coupons;
 CREATE POLICY "Public read coupons" ON public.coupons FOR SELECT USING (is_active = true);
+
+DROP POLICY IF EXISTS "Public read reviews" ON public.reviews;
 CREATE POLICY "Public read reviews" ON public.reviews FOR SELECT USING (true);
 
--- Authenticated users access their own profiles and addresses
+-- Authenticated users access only their own private records
+DROP POLICY IF EXISTS "Users read own profile" ON public.profiles;
 CREATE POLICY "Users read own profile" ON public.profiles FOR SELECT USING (auth.uid() = id);
-CREATE POLICY "Users update own profile" ON public.profiles FOR UPDATE USING (auth.uid() = id);
-CREATE POLICY "Users manage own addresses" ON public.addresses FOR ALL USING (auth.uid() = user_id);
 
--- Orders access
+DROP POLICY IF EXISTS "Users update own profile" ON public.profiles;
+CREATE POLICY "Users update own profile" ON public.profiles FOR UPDATE USING (auth.uid() = id);
+
+DROP POLICY IF EXISTS "Users manage own addresses" ON public.addresses;
+CREATE POLICY "Users manage own addresses" ON public.addresses FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users manage own carts" ON public.carts;
+CREATE POLICY "Users manage own carts" ON public.carts FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users manage own cart items" ON public.cart_items;
+CREATE POLICY "Users manage own cart items" ON public.cart_items FOR ALL
+  USING (EXISTS (SELECT 1 FROM public.carts c WHERE c.id = cart_id AND c.user_id = auth.uid()))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.carts c WHERE c.id = cart_id AND c.user_id = auth.uid()));
+
+DROP POLICY IF EXISTS "Users manage own favorites" ON public.favorites;
+CREATE POLICY "Users manage own favorites" ON public.favorites FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users manage own notifications" ON public.notifications;
+CREATE POLICY "Users manage own notifications" ON public.notifications FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users create own reviews" ON public.reviews;
+CREATE POLICY "Users create own reviews" ON public.reviews FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+-- Orders, order items & payments access
+DROP POLICY IF EXISTS "Users view own orders" ON public.orders;
 CREATE POLICY "Users view own orders" ON public.orders FOR SELECT USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users create orders" ON public.orders;
 CREATE POLICY "Users create orders" ON public.orders FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users view own order items" ON public.order_items;
+CREATE POLICY "Users view own order items" ON public.order_items FOR SELECT
+  USING (EXISTS (SELECT 1 FROM public.orders o WHERE o.id = order_id AND o.user_id = auth.uid()));
+
+DROP POLICY IF EXISTS "Users view own payments" ON public.payments;
+CREATE POLICY "Users view own payments" ON public.payments FOR SELECT
+  USING (EXISTS (SELECT 1 FROM public.orders o WHERE o.id = order_id AND o.user_id = auth.uid()));
+
+-- Staff & partner tables: locked down to owner / service role
+DROP POLICY IF EXISTS "Staff read own restaurant link" ON public.restaurant_users;
+CREATE POLICY "Staff read own restaurant link" ON public.restaurant_users FOR SELECT USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Partners read own record" ON public.delivery_partners;
+CREATE POLICY "Partners read own record" ON public.delivery_partners FOR SELECT USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Partners read assigned deliveries" ON public.deliveries;
+CREATE POLICY "Partners read assigned deliveries" ON public.deliveries FOR SELECT
+  USING (EXISTS (SELECT 1 FROM public.delivery_partners dp WHERE dp.id = delivery_partner_id AND dp.user_id = auth.uid()));

@@ -353,8 +353,12 @@ export async function POST(req: NextRequest) {
 
         if (archivedProfile?.id) {
           for (const ord of existingOrders) {
-            const snap = (ord.delivery_address_snapshot || {}) as Record<string, unknown>;
+            const snap = { ...((ord.delivery_address_snapshot || {}) as Record<string, unknown>) };
             const savedName = (snap.customer_name as string) || profileRow?.full_name || 'Customer';
+            delete snap.customer_phone;
+            delete snap.alternate_phone;
+            delete snap.phone;
+            delete snap.student_roll_no;
             await supabase
               .from('orders')
               .update({
