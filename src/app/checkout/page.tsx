@@ -47,6 +47,7 @@ export default function CheckoutPage() {
   const [customerName, setCustomerName] = useState(user?.full_name || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
   const [alternatePhone, setAlternatePhone] = useState('');
+  const [fulfillmentType, setFulfillmentType] = useState<'delivery' | 'pickup'>('delivery');
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     addresses[0]?.id || ''
   );
@@ -146,9 +147,12 @@ export default function CheckoutPage() {
       ? rawAddress
       : undefined;
 
-  const effectiveDeliveryFee = selectedAddress
-    ? getDeliveryFeeForLocation(selectedAddress.building_name, deliveryFee)
-    : deliveryFee;
+  const effectiveDeliveryFee =
+    fulfillmentType === 'pickup'
+      ? 0
+      : selectedAddress
+      ? getDeliveryFeeForLocation(selectedAddress.building_name, deliveryFee)
+      : deliveryFee;
   const effectiveTotalAmount = Math.max(
     0,
     subtotal + effectiveDeliveryFee + taxAmount - discountAmount
@@ -173,7 +177,7 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async () => {
     const errors: { address?: string; name?: string; phone?: string } = {};
-    if (!selectedAddress) {
+    if (fulfillmentType === 'delivery' && !selectedAddress) {
       errors.address = 'Please select or add a delivery location.';
     }
     if (!customerName.trim()) {
@@ -295,7 +299,19 @@ export default function CheckoutPage() {
       student_roll_no: studentRoll,
       restaurant_id: restaurantId || 'millet-main',
       restaurant_name: restaurantName || 'MILLET CAFE – Central Hub',
-      delivery_address: selectedAddress!,
+      delivery_address:
+        fulfillmentType === 'pickup'
+          ? {
+              id: 'pickup',
+              user_id: user?.id || 'guest',
+              label: 'Restaurant Pickup',
+              building_name: 'Pick up from Restaurant',
+              block_wing: '',
+              room_number: '',
+              street_address: restaurantName || 'MILLET CAFE',
+              is_default: true,
+            }
+          : selectedAddress!,
       status: 'placed',
       subtotal_amount: subtotal,
       delivery_fee: effectiveDeliveryFee,
@@ -344,23 +360,71 @@ export default function CheckoutPage() {
             className={`bg-white rounded-3xl border p-6 shadow-subtle space-y-4 transition-colors ${fieldErrors.address ? '!border-red-500' : 'border-noir-200'
               }`}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-full bg-[#F5C443] text-[#1A1714] font-bold flex items-center justify-center text-xs font-mono">
                   1
                 </div>
-                <h3 className="font-bold text-sm text-black">Delivery Location & Desk</h3>
+                <h3 className="font-bold text-sm text-black">Delivery or Pick Up</h3>
               </div>
+              {fulfillmentType === 'delivery' && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddAddressModalOpen(true)}
+                  className="flex items-center gap-1 text-xs font-semibold text-black hover:text-noir-600 font-mono transition-colors"
+                >
+                  <span>{selectedAddress ? 'Change Location' : '+ Select Location'}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Two Fulfillment Options: Delivery vs Pick up from Restaurant */}
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={() => setIsAddAddressModalOpen(true)}
-                className="flex items-center gap-1 text-xs font-semibold text-black hover:text-noir-600 font-mono transition-colors"
+                onClick={() => {
+                  setFulfillmentType('delivery');
+                  setFieldErrors((prev) => ({ ...prev, address: undefined }));
+                }}
+                className={`py-2.5 px-3 rounded-2xl border text-xs font-semibold transition-all ${
+                  fulfillmentType === 'delivery'
+                    ? 'bg-[#F5C443] border-[#F5C443] text-[#1A1714] shadow-2xs'
+                    : 'bg-[#FAF8F3] border-[#E8E2D5] text-[#6B655D] hover:bg-[#F2EFE7]'
+                }`}
               >
-                <span>{selectedAddress ? 'Change Location' : '+ Select Location'}</span>
+                Delivery
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFulfillmentType('pickup');
+                  setFieldErrors((prev) => ({ ...prev, address: undefined }));
+                }}
+                className={`py-2.5 px-3 rounded-2xl border text-xs font-semibold transition-all ${
+                  fulfillmentType === 'pickup'
+                    ? 'bg-[#F5C443] border-[#F5C443] text-[#1A1714] shadow-2xs'
+                    : 'bg-[#FAF8F3] border-[#E8E2D5] text-[#6B655D] hover:bg-[#F2EFE7]'
+                }`}
+              >
+                Pick Up from Restaurant
               </button>
             </div>
 
-            {!selectedAddress ? (
+            {fulfillmentType === 'pickup' ? (
+              <div className="p-4 rounded-2xl border border-[#E8E2D5] bg-[#FAF8F3] text-[#1A1714] text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold font-mono text-xs">
+                    Pick up from {restaurantName || 'MILLET CAFE'}
+                  </span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white border border-[#E8E2D5] text-emerald-700 font-semibold">
+                    Free Pickup
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#6B655D]">
+                  Collect your freshly prepared order directly at the restaurant counter.
+                </p>
+              </div>
+            ) : !selectedAddress ? (
               <div
                 className={`p-6 text-center bg-noir-50 rounded-2xl border border-dashed space-y-2 ${fieldErrors.address ? '!border-red-500' : 'border-noir-300'
                   }`}
