@@ -159,10 +159,13 @@ export default function HomePage() {
                   : `₹${Math.round(c.discount_value / 100)} OFF`
               }${c.min_order_amount > 0 ? ` on orders above ₹${Math.round(c.min_order_amount / 100)}` : ''}`
           );
-        const tickerItems = [
-          ...(siteSettings.announcementText?.trim() ? [siteSettings.announcementText.trim()] : []),
-          ...activeCouponTexts,
-        ];
+        const customAnnouncements =
+          Array.isArray(siteSettings.announcementMessages) && siteSettings.announcementMessages.length > 0
+            ? siteSettings.announcementMessages.filter((m) => m.trim())
+            : siteSettings.announcementText?.trim()
+            ? [siteSettings.announcementText.trim()]
+            : [];
+        const tickerItems = [...customAnnouncements, ...activeCouponTexts];
         if (tickerItems.length === 0) return null;
         const tickerLine = tickerItems.join('   •   ');
 

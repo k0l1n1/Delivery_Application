@@ -25,6 +25,7 @@ import {
   Truck,
   SlidersHorizontal,
   MapPin,
+  Megaphone,
   Check,
   ExternalLink,
   Menu,
@@ -44,7 +45,7 @@ const ORDER_STAGES: { key: OrderStatus; label: string }[] = [
   { key: 'delivered', label: 'Delivered to Doorstep' },
 ];
 
-type AdminTab = 'overview' | 'menu' | 'canteens' | 'locations' | 'coupons' | 'orders' | 'storefront';
+type AdminTab = 'overview' | 'menu' | 'canteens' | 'locations' | 'coupons' | 'announcements' | 'orders' | 'storefront';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -80,6 +81,7 @@ export default function AdminDashboard() {
   const [newOutletMinOrder, setNewOutletMinOrder] = useState('50');
   const [newLocName, setNewLocName] = useState('');
   const [newLocFee, setNewLocFee] = useState('0');
+  const [newNoticeInput, setNewNoticeInput] = useState('');
 
   // Add / Edit Menu / Combo modal state
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
@@ -317,6 +319,12 @@ export default function AdminDashboard() {
     { id: 'canteens', label: 'Outlet Settings', icon: <Store className="w-4 h-4" />, count: restaurants.length },
     { id: 'locations', label: 'Delivery Locations', icon: <MapPin className="w-4 h-4" />, count: siteSettings.deliveryLocations.length },
     { id: 'coupons', label: 'Discount Coupons', icon: <TicketPercent className="w-4 h-4" />, count: coupons.length },
+    {
+      id: 'announcements',
+      label: 'Running Ticker',
+      icon: <Megaphone className="w-4 h-4" />,
+      count: (siteSettings.announcementMessages || (siteSettings.announcementText ? [siteSettings.announcementText] : [])).length,
+    },
     { id: 'orders', label: 'Order Tracking', icon: <Truck className="w-4 h-4" />, count: orders.length },
     { id: 'storefront', label: 'Storefront', icon: <SlidersHorizontal className="w-4 h-4" /> },
   ];
@@ -1120,6 +1128,112 @@ export default function AdminDashboard() {
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB: RUNNING TICKER / ANNOUNCEMENTS */}
+          {activeTab === 'announcements' && (
+            <div className="space-y-6">
+              <div className="bg-white rounded-3xl border border-[#E8E2D5] p-6 shadow-subtle space-y-5">
+                <div>
+                  <h2 className="text-lg font-bold text-[#1A1714]">Running Notification Banner</h2>
+                  <p className="text-xs text-[#6B655D] font-mono">
+                    Post, edit, or remove scrolling offer &amp; announcement messages shown to customers on the main menu
+                  </p>
+                </div>
+
+                {/* Post New Message Form */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const msg = newNoticeInput.trim();
+                    if (!msg) return;
+                    const current =
+                      siteSettings.announcementMessages ||
+                      (siteSettings.announcementText?.trim() ? [siteSettings.announcementText.trim()] : []);
+                    const nextMessages = [msg, ...current];
+                    updateSiteSettings({
+                      announcementMessages: nextMessages,
+                      announcementText: nextMessages.join(' • '),
+                    });
+                    setNewNoticeInput('');
+                  }}
+                  className="flex flex-col sm:flex-row gap-3 bg-[#FAF8F3] p-4 rounded-2xl border border-[#E8E2D5]"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={newNoticeInput}
+                    onChange={(e) => setNewNoticeInput(e.target.value)}
+                    placeholder="Write an offer or message (e.g. 20% off on Cold Brews until 6 PM!)..."
+                    className="flex-1 p-2.5 rounded-xl border border-[#E8E2D5] bg-white text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-full bg-[#F5C443] text-[#1A1714] hover:bg-[#EAB32E] text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Post Message</span>
+                  </button>
+                </form>
+
+                {/* Active Messages List */}
+                {(() => {
+                  const activeMsgs =
+                    siteSettings.announcementMessages ||
+                    (siteSettings.announcementText?.trim() ? [siteSettings.announcementText.trim()] : []);
+
+                  return (
+                    <div className="space-y-2.5">
+                      <h3 className="text-xs font-mono uppercase text-[#6B655D]">
+                        Live Running Messages ({activeMsgs.length})
+                      </h3>
+                      {activeMsgs.length === 0 ? (
+                        <p className="text-xs text-[#6B655D] py-6 text-center bg-[#FAF8F3] rounded-2xl border border-[#E8E2D5]">
+                          No custom messages posted. Active coupons (if any) will still show automatically.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {activeMsgs.map((msg, idx) => (
+                            <div
+                              key={idx}
+                              className="p-3.5 rounded-2xl border border-[#E8E2D5] bg-[#FAF8F3] flex items-center justify-between gap-3"
+                            >
+                              <input
+                                type="text"
+                                value={msg}
+                                aria-label={`Ticker message ${idx + 1}`}
+                                onChange={(e) => {
+                                  const next = activeMsgs.map((m, i) => (i === idx ? e.target.value : m));
+                                  updateSiteSettings({
+                                    announcementMessages: next,
+                                    announcementText: next.join(' • '),
+                                  });
+                                }}
+                                className="flex-1 bg-white border border-[#E8E2D5] rounded-xl px-3 py-2 text-xs text-[#1A1714]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = activeMsgs.filter((_, i) => i !== idx);
+                                  updateSiteSettings({
+                                    announcementMessages: next,
+                                    announcementText: next.join(' • '),
+                                  });
+                                }}
+                                title="Delete message"
+                                className="p-2 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}

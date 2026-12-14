@@ -11,6 +11,7 @@ export interface SiteSettings {
   footerTagline: string;
   operatingHours: string;
   announcementText: string;
+  announcementMessages?: string[];
   deliveryLocations: string[];
   locationFees: Record<string, number>; // Fee in paise per location name
 }
@@ -23,6 +24,9 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   operatingHours: 'Operating 7:00 AM – 11:00 PM • Fast campus-wide delivery.',
   announcementText:
     'Fresh organic millet bowls, stone-ground wraps & cold-pressed drinks prepared to order • Check out today’s specials & combo savings!',
+  announcementMessages: [
+    'Fresh organic millet bowls, stone-ground wraps & cold-pressed drinks prepared to order!',
+  ],
   deliveryLocations: DELIVERY_LOCATIONS,
   locationFees: {},
 };
