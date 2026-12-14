@@ -216,6 +216,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       localStorage.removeItem('millet_user_profile');
       localStorage.removeItem('millet_user_role');
+      try {
+        sessionStorage.removeItem('millet_checkout_draft');
+        sessionStorage.removeItem('millet_profile_state');
+        sessionStorage.removeItem('millet_admin_state');
+      } catch {}
       setAuthTransition(null);
       router.push('/auth/login');
     }, 700);
@@ -237,6 +242,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('millet_user_profile');
     localStorage.removeItem('millet_user_role');
     localStorage.removeItem(getAddressKey(user.id));
+    try {
+      sessionStorage.removeItem('millet_checkout_draft');
+      sessionStorage.removeItem('millet_profile_state');
+      sessionStorage.removeItem('millet_admin_state');
+    } catch {}
     setAddresses([]);
     setUser(null);
   };

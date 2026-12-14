@@ -8,6 +8,11 @@ import { useMenu } from '@/lib/store/menu-store';
 import FoodItemCard from '@/components/restaurant/FoodItemCard';
 import { formatCurrency, updateUrlParams } from '@/lib/utils';
 import {
+  readSessionState,
+  usePreserveScroll,
+  writeSessionState,
+} from '@/lib/hooks/use-preserve-scroll';
+import {
   Star,
   Clock,
   Bike,
@@ -24,28 +29,54 @@ export default function RestaurantDetailPage() {
   const restaurant = restaurants.find((r) => r.slug === slug) || restaurants[0];
   const [activeMenuTab, setActiveMenuTabState] = useState<string>('all');
   const [filterVegOnly, setFilterVegOnlyState] = useState<boolean>(false);
+  const outletStorageKey = `millet_outlet_${slug || 'default'}`;
 
   const setActiveMenuTab = (tab: string) => {
     setActiveMenuTabState(tab);
     updateUrlParams({ tab: tab === 'all' ? null : tab });
+    writeSessionState(outletStorageKey, { activeMenuTab: tab, filterVegOnly });
   };
 
   const setFilterVegOnly = (veg: boolean) => {
     setFilterVegOnlyState(veg);
     updateUrlParams({ veg: veg ? '1' : null });
+    writeSessionState(outletStorageKey, { activeMenuTab, filterVegOnly: veg });
   };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const syncFromUrl = () => {
+    const saved = readSessionState<{ activeMenuTab?: string; filterVegOnly?: boolean }>(
+      outletStorageKey,
+      {}
+    );
+    const syncFromUrl = (isInitial = false) => {
       const params = new URLSearchParams(window.location.search);
-      setActiveMenuTabState(params.get('tab') || 'all');
-      setFilterVegOnlyState(params.get('veg') === '1');
+      const urlTab = params.get('tab');
+      const urlVeg = params.get('veg');
+      if (urlTab) {
+        setActiveMenuTabState(urlTab);
+      } else if (isInitial && saved.activeMenuTab) {
+        setActiveMenuTabState(saved.activeMenuTab);
+        updateUrlParams({ tab: saved.activeMenuTab === 'all' ? null : saved.activeMenuTab });
+      } else {
+        setActiveMenuTabState('all');
+      }
+      if (urlVeg !== null) {
+        setFilterVegOnlyState(urlVeg === '1');
+      } else if (isInitial && typeof saved.filterVegOnly === 'boolean') {
+        setFilterVegOnlyState(saved.filterVegOnly);
+        updateUrlParams({ veg: saved.filterVegOnly ? '1' : null });
+      } else {
+        setFilterVegOnlyState(false);
+      }
     };
-    syncFromUrl();
-    window.addEventListener('popstate', syncFromUrl);
-    return () => window.removeEventListener('popstate', syncFromUrl);
-  }, []);
+    syncFromUrl(true);
+    const onPop = () => syncFromUrl(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [outletStorageKey]);
+
+  usePreserveScroll(true);
 
   const menuCategories = Array.from(
     new Set((restaurant.items || []).map((i) => i.category_name || 'All Items'))

@@ -4,6 +4,11 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { MOCK_CATEGORIES } from '@/lib/data/mock-data';
 import { useMenu } from '@/lib/store/menu-store';
 import { updateUrlParams } from '@/lib/utils';
+import {
+  readSessionState,
+  usePreserveScroll,
+  writeSessionState,
+} from '@/lib/hooks/use-preserve-scroll';
 import FoodItemCard from '@/components/restaurant/FoodItemCard';
 import {
   Search,
@@ -14,36 +19,63 @@ export default function HomePage() {
   const { restaurants, coupons, siteSettings } = useMenu();
   const [searchQuery, setSearchQueryState] = useState('');
   const [selectedCategory, setSelectedCategoryState] = useState<string>('all');
+  const [homeStateReady, setHomeStateReady] = useState(false);
 
   const setSearchQuery = (val: string) => {
     setSearchQueryState(val);
-    updateUrlParams({ q: val.trim() ? val : null });
+    writeSessionState('millet_home_state', {
+      selectedCategory,
+      searchQuery: val,
+    });
   };
 
   const setSelectedCategory = (cat: string) => {
     setSelectedCategoryState(cat);
-    updateUrlParams({ category: cat === 'all' ? null : cat });
+    updateUrlParams({ category: cat === 'all' ? null : cat, q: null });
+    writeSessionState('millet_home_state', {
+      selectedCategory: cat,
+      searchQuery,
+    });
   };
 
   useEffect(() => {
-    const handleUrlState = () => {
+    const validCats = ['combo', 'non-veg', 'veg', 'drinks', 'snacks', 'all'];
+    const saved = readSessionState<{ selectedCategory?: string; searchQuery?: string }>(
+      'millet_home_state',
+      {}
+    );
+
+    const handleUrlState = (isInitial = false) => {
       if (typeof window !== 'undefined') {
         const params = new URLSearchParams(window.location.search);
         const cat = params.get('category');
-        if (cat && ['combo', 'non-veg', 'veg', 'drinks', 'snacks', 'all'].includes(cat)) {
+        if (cat && validCats.includes(cat)) {
           setSelectedCategoryState(cat);
+        } else if (isInitial && saved.selectedCategory && validCats.includes(saved.selectedCategory)) {
+          setSelectedCategoryState(saved.selectedCategory);
+          updateUrlParams({
+            category: saved.selectedCategory === 'all' ? null : saved.selectedCategory,
+          });
         } else {
           setSelectedCategoryState('all');
         }
         const q = params.get('q');
-        setSearchQueryState(q || '');
+        if (q) {
+          setSearchQueryState(q);
+        } else if (isInitial && saved.searchQuery) {
+          setSearchQueryState(saved.searchQuery);
+        }
       }
     };
 
-    handleUrlState();
-    window.addEventListener('popstate', handleUrlState);
-    return () => window.removeEventListener('popstate', handleUrlState);
+    handleUrlState(true);
+    setHomeStateReady(true);
+    const onPop = () => handleUrlState(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  usePreserveScroll(homeStateReady);
 
   // Flatten all campus food items from active outlets
   const allFoodItems = useMemo(() => {

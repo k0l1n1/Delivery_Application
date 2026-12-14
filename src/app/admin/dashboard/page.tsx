@@ -15,6 +15,11 @@ import {
   updateUrlParams,
 } from '@/lib/utils';
 import {
+  readSessionState,
+  usePreserveScroll,
+  writeSessionState,
+} from '@/lib/hooks/use-preserve-scroll';
+import {
   ShieldCheck,
   Plus,
   Lock,
@@ -70,9 +75,20 @@ export default function AdminDashboard() {
   } = useMenu();
 
   const [activeTab, setActiveTabState] = useState<AdminTab>('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [menuSearch, setMenuSearch] = useState('');
+  const [selectedOutletId, setSelectedOutletId] = useState<string>(restaurants[0]?.id || '');
+  const [adminStateReady, setAdminStateReady] = useState(false);
+
   const setActiveTab = (tab: AdminTab) => {
     setActiveTabState(tab);
     updateUrlParams({ tab: tab === 'overview' ? null : tab });
+    writeSessionState('millet_admin_state', {
+      activeTab: tab,
+      sidebarOpen,
+      menuSearch,
+      selectedOutletId,
+    });
   };
 
   useEffect(() => {
@@ -87,20 +103,48 @@ export default function AdminDashboard() {
       'orders',
       'storefront',
     ];
+    const saved = readSessionState<{
+      activeTab?: AdminTab;
+      sidebarOpen?: boolean;
+      menuSearch?: string;
+      selectedOutletId?: string;
+    }>('millet_admin_state', {});
+
+    if (typeof saved.sidebarOpen === 'boolean') setSidebarOpen(saved.sidebarOpen);
+    if (typeof saved.menuSearch === 'string') setMenuSearch(saved.menuSearch);
+    if (typeof saved.selectedOutletId === 'string' && saved.selectedOutletId) {
+      setSelectedOutletId(saved.selectedOutletId);
+    }
+
     const syncTabFromUrl = () => {
       const urlTab = new URLSearchParams(window.location.search).get('tab') as AdminTab | null;
       if (urlTab && validTabs.includes(urlTab)) {
         setActiveTabState(urlTab);
+      } else if (saved.activeTab && validTabs.includes(saved.activeTab)) {
+        setActiveTabState(saved.activeTab);
+        updateUrlParams({ tab: saved.activeTab === 'overview' ? null : saved.activeTab });
       } else {
         setActiveTabState('overview');
       }
     };
     syncTabFromUrl();
+    setAdminStateReady(true);
     window.addEventListener('popstate', syncTabFromUrl);
     return () => window.removeEventListener('popstate', syncTabFromUrl);
   }, []);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [menuSearch, setMenuSearch] = useState('');
+
+  useEffect(() => {
+    if (!adminStateReady) return;
+    writeSessionState('millet_admin_state', {
+      activeTab,
+      sidebarOpen,
+      menuSearch,
+      selectedOutletId,
+    });
+  }, [adminStateReady, activeTab, sidebarOpen, menuSearch, selectedOutletId]);
+
+  usePreserveScroll(!isLoading && !!user && user.role === 'admin' && adminStateReady);
+
   const [isAddingOutlet, setIsAddingOutlet] = useState(false);
   const [newOutletName, setNewOutletName] = useState('');
   const [newOutletAddress, setNewOutletAddress] = useState('');
@@ -133,7 +177,6 @@ export default function AdminDashboard() {
   const [newMinOrder, setNewMinOrder] = useState('100');
 
   // Outlet settings form state
-  const [selectedOutletId, setSelectedOutletId] = useState<string>(restaurants[0]?.id || '');
   const activeOutlet = restaurants.find((r) => r.id === selectedOutletId) || restaurants[0];
   const mainOutlet = activeOutlet;
   const [outletName, setOutletName] = useState(activeOutlet?.name || '');

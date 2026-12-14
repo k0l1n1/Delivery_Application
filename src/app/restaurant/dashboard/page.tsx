@@ -8,6 +8,11 @@ import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
 import { FoodItem } from '@/types/database';
 import { formatCurrency, isPickupOrder, updateUrlParams } from '@/lib/utils';
 import {
+  readSessionState,
+  usePreserveScroll,
+  writeSessionState,
+} from '@/lib/hooks/use-preserve-scroll';
+import {
   Store,
   ChefHat,
   Plus,
@@ -30,30 +35,50 @@ export default function RestaurantOwnerDashboard() {
   const setActiveTab = (tab: 'orders' | 'menu' | 'analytics') => {
     setActiveTabState(tab);
     updateUrlParams({ tab: tab === 'orders' ? null : tab });
+    writeSessionState('millet_kitchen_state', { activeTab: tab, selectedOutletId });
   };
 
   const setSelectedOutletId = (outletId: string) => {
     setSelectedOutletIdState(outletId);
     updateUrlParams({ outlet: outletId || null });
+    writeSessionState('millet_kitchen_state', { activeTab, selectedOutletId: outletId });
   };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const syncFromUrl = () => {
+    const saved = readSessionState<{
+      activeTab?: 'orders' | 'menu' | 'analytics';
+      selectedOutletId?: string;
+    }>('millet_kitchen_state', {});
+    const syncFromUrl = (isInitial = false) => {
       const params = new URLSearchParams(window.location.search);
       const urlTab = params.get('tab');
       if (urlTab === 'orders' || urlTab === 'menu' || urlTab === 'analytics') {
         setActiveTabState(urlTab);
+      } else if (
+        isInitial &&
+        (saved.activeTab === 'orders' || saved.activeTab === 'menu' || saved.activeTab === 'analytics')
+      ) {
+        setActiveTabState(saved.activeTab);
+        updateUrlParams({ tab: saved.activeTab === 'orders' ? null : saved.activeTab });
       } else {
         setActiveTabState('orders');
       }
       const outlet = params.get('outlet');
-      if (outlet) setSelectedOutletIdState(outlet);
+      if (outlet) {
+        setSelectedOutletIdState(outlet);
+      } else if (isInitial && saved.selectedOutletId) {
+        setSelectedOutletIdState(saved.selectedOutletId);
+        updateUrlParams({ outlet: saved.selectedOutletId });
+      }
     };
-    syncFromUrl();
-    window.addEventListener('popstate', syncFromUrl);
-    return () => window.removeEventListener('popstate', syncFromUrl);
+    syncFromUrl(true);
+    const onPop = () => syncFromUrl(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  usePreserveScroll(true);
 
   const [isAddItemOpen, setIsAddItemOpen] = useState(false);
   const [newItemName, setNewItemName] = useState('');

@@ -8,6 +8,11 @@ import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency, generateOrderNumber, validatePhoneNumber, updateUrlParams } from '@/lib/utils';
+import {
+  readSessionState,
+  usePreserveScroll,
+  writeSessionState,
+} from '@/lib/hooks/use-preserve-scroll';
 import { PaymentMethod } from '@/types/database';
 import {
   CreditCard,
@@ -50,18 +55,39 @@ export default function CheckoutPage() {
   const [customerPhone, setCustomerPhone] = useState(user?.phone || '');
   const [alternatePhone, setAlternatePhone] = useState('');
   const [fulfillmentType, setFulfillmentType] = useState<'delivery' | 'pickup'>('delivery');
+  const [draftRestored, setDraftRestored] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const syncFromUrl = () => {
+    const saved = readSessionState<{
+      fulfillmentType?: 'delivery' | 'pickup';
+      customerName?: string;
+      customerPhone?: string;
+      alternatePhone?: string;
+      studentRoll?: string;
+      deliveryInstructions?: string;
+    }>('millet_checkout_draft', {});
+
+    if (saved.customerName) setCustomerName(saved.customerName);
+    if (saved.customerPhone) setCustomerPhone(saved.customerPhone);
+    if (saved.alternatePhone) setAlternatePhone(saved.alternatePhone);
+    if (saved.studentRoll) setStudentRoll(saved.studentRoll);
+    if (saved.deliveryInstructions) setDeliveryInstructions(saved.deliveryInstructions);
+
+    const syncFromUrl = (isInitial = false) => {
       const mode = new URLSearchParams(window.location.search).get('mode');
       if (mode === 'pickup' || mode === 'delivery') {
         setFulfillmentType(mode);
+      } else if (isInitial && (saved.fulfillmentType === 'pickup' || saved.fulfillmentType === 'delivery')) {
+        setFulfillmentType(saved.fulfillmentType);
+        updateUrlParams({ mode: saved.fulfillmentType === 'pickup' ? 'pickup' : null });
       }
     };
-    syncFromUrl();
-    window.addEventListener('popstate', syncFromUrl);
-    return () => window.removeEventListener('popstate', syncFromUrl);
+    syncFromUrl(true);
+    setDraftRestored(true);
+    const onPop = () => syncFromUrl(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     addresses[0]?.id || ''
@@ -93,12 +119,35 @@ export default function CheckoutPage() {
 
   // Sync user profile once authenticated
   useEffect(() => {
-    if (user) {
+    if (user && draftRestored) {
       if (!customerName && user.full_name) setCustomerName(user.full_name);
       if (!customerPhone && user.phone) setCustomerPhone(user.phone);
       if (!studentRoll && user.roll_number) setStudentRoll(user.roll_number);
     }
-  }, [user]);
+  }, [user, draftRestored]);
+
+  // Persist checkout draft across browser refresh
+  useEffect(() => {
+    if (!draftRestored) return;
+    writeSessionState('millet_checkout_draft', {
+      fulfillmentType,
+      customerName,
+      customerPhone,
+      alternatePhone,
+      studentRoll,
+      deliveryInstructions,
+    });
+  }, [
+    draftRestored,
+    fulfillmentType,
+    customerName,
+    customerPhone,
+    alternatePhone,
+    studentRoll,
+    deliveryInstructions,
+  ]);
+
+  usePreserveScroll(!authLoading && cartLoaded && !!user && items.length > 0);
 
   // Auth gate: redirect if unauthenticated
   useEffect(() => {
@@ -405,6 +454,11 @@ export default function CheckoutPage() {
       }))
     );
 
+    try {
+      sessionStorage.removeItem('millet_checkout_draft');
+    } catch {
+      // ignore
+    }
     clearCart();
     router.push(`/orders/${order.order_number}`);
   };

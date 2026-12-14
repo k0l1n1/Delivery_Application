@@ -8,6 +8,7 @@ import { useOrders } from '@/lib/store/order-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency, formatDate, getOrderStages, isPickupOrder } from '@/lib/utils';
+import { usePreserveScroll } from '@/lib/hooks/use-preserve-scroll';
 import { OrderStatus } from '@/types/database';
 import {
   CheckCircle2,
@@ -26,6 +27,8 @@ export default function OrderTrackingPage() {
   const { siteSettings } = useMenu();
 
   const [order, setOrder] = useState(() => getOrderById(orderId));
+
+  usePreserveScroll(!!order);
 
   useEffect(() => {
     const found = getOrderById(orderId);

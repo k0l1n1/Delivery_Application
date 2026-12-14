@@ -5,6 +5,11 @@ import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { formatCurrency, formatDate, isPickupOrder, updateUrlParams } from '@/lib/utils';
 import {
+  readSessionState,
+  usePreserveScroll,
+  writeSessionState,
+} from '@/lib/hooks/use-preserve-scroll';
+import {
   Bike,
   CheckCircle,
   Package,
@@ -14,28 +19,47 @@ export default function DeliveryDashboard() {
   const { user } = useAuth();
   const { orders, updateOrderStatus } = useOrders();
 
-  const [isAvailable, setIsAvailable] = useState(true);
+  const [isAvailable, setIsAvailableState] = useState(true);
   const [activeTab, setActiveTabState] = useState<'deliveries' | 'earnings'>('deliveries');
+
+  const setIsAvailable = (val: boolean) => {
+    setIsAvailableState(val);
+    writeSessionState('millet_delivery_state', { activeTab, isAvailable: val });
+  };
 
   const setActiveTab = (tab: 'deliveries' | 'earnings') => {
     setActiveTabState(tab);
     updateUrlParams({ tab: tab === 'deliveries' ? null : tab });
+    writeSessionState('millet_delivery_state', { activeTab: tab, isAvailable });
   };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const syncFromUrl = () => {
+    const saved = readSessionState<{
+      activeTab?: 'deliveries' | 'earnings';
+      isAvailable?: boolean;
+    }>('millet_delivery_state', {});
+    if (typeof saved.isAvailable === 'boolean') {
+      setIsAvailableState(saved.isAvailable);
+    }
+    const syncFromUrl = (isInitial = false) => {
       const urlTab = new URLSearchParams(window.location.search).get('tab');
       if (urlTab === 'deliveries' || urlTab === 'earnings') {
         setActiveTabState(urlTab);
+      } else if (isInitial && (saved.activeTab === 'deliveries' || saved.activeTab === 'earnings')) {
+        setActiveTabState(saved.activeTab);
+        updateUrlParams({ tab: saved.activeTab === 'deliveries' ? null : saved.activeTab });
       } else {
         setActiveTabState('deliveries');
       }
     };
-    syncFromUrl();
-    window.addEventListener('popstate', syncFromUrl);
-    return () => window.removeEventListener('popstate', syncFromUrl);
+    syncFromUrl(true);
+    const onPop = () => syncFromUrl(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  usePreserveScroll(true);
 
   // Orders that need courier action (exclude restaurant self-pickup orders)
   const availableOrders = orders.filter(

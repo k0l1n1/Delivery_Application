@@ -7,6 +7,7 @@ import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency } from '@/lib/utils';
+import { usePreserveScroll } from '@/lib/hooks/use-preserve-scroll';
 import {
   Trash2,
   Plus,
@@ -30,12 +31,15 @@ export default function CartPage() {
     discountAmount,
     totalAmount,
     appliedCoupon,
+    isLoaded: cartLoaded,
     updateQuantity,
     removeItem,
     clearCart,
     applyCoupon,
     removeCoupon,
   } = useCart();
+
+  usePreserveScroll(cartLoaded && items.length > 0);
   const { user, addresses } = useAuth();
   const { restaurants, coupons, siteSettings, getDeliveryFeeForLocation } = useMenu();
   const savedAddr = addresses[0];

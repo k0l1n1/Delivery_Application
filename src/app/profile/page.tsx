@@ -9,6 +9,11 @@ import { useCart } from '@/lib/store/cart-store';
 import { useMenu } from '@/lib/store/menu-store';
 import FoodItemCard from '@/components/restaurant/FoodItemCard';
 import { formatCurrency, formatDate, isPickupOrder, updateUrlParams } from '@/lib/utils';
+import {
+  readSessionState,
+  usePreserveScroll,
+  writeSessionState,
+} from '@/lib/hooks/use-preserve-scroll';
 import { MOCK_RESTAURANTS } from '@/lib/data/mock-data';
 import {
   Building2,
@@ -40,22 +45,38 @@ export default function ProfilePage() {
   const setActiveTab = (tab: 'orders' | 'addresses' | 'favorites') => {
     setActiveTabState(tab);
     updateUrlParams({ tab: tab === 'orders' ? null : tab });
+    writeSessionState('millet_profile_state', { activeTab: tab });
   };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const syncFromUrl = () => {
+    const saved = readSessionState<{ activeTab?: 'orders' | 'addresses' | 'favorites' }>(
+      'millet_profile_state',
+      {}
+    );
+    const syncFromUrl = (isInitial = false) => {
       const urlTab = new URLSearchParams(window.location.search).get('tab');
       if (urlTab === 'addresses' || urlTab === 'favorites' || urlTab === 'orders') {
         setActiveTabState(urlTab);
+        writeSessionState('millet_profile_state', { activeTab: urlTab });
       } else if (window.location.hash === '#orders') {
         setActiveTabState('orders');
+        writeSessionState('millet_profile_state', { activeTab: 'orders' });
+      } else if (
+        isInitial &&
+        (saved.activeTab === 'addresses' || saved.activeTab === 'favorites' || saved.activeTab === 'orders')
+      ) {
+        setActiveTabState(saved.activeTab);
+        updateUrlParams({ tab: saved.activeTab === 'orders' ? null : saved.activeTab });
       }
     };
-    syncFromUrl();
-    window.addEventListener('popstate', syncFromUrl);
-    return () => window.removeEventListener('popstate', syncFromUrl);
+    syncFromUrl(true);
+    const onPop = () => syncFromUrl(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  usePreserveScroll(!authLoading && !!user);
   const [isAddAddressOpen, setIsAddAddressOpen] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
