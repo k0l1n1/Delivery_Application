@@ -100,3 +100,82 @@ export function clearSessionCookie(res: NextResponse, req?: NextRequest): NextRe
   });
   return res;
 }
+
+interface SignedPayloadBase {
+  exp: number;
+}
+
+function createSignedToken<T extends object>(payload: T, ttlMs: number): string {
+  const full = { ...payload, exp: Date.now() + ttlMs };
+  const encoded = Buffer.from(JSON.stringify(full), 'utf8').toString('base64url');
+  const sig = signPayload(encoded);
+  return `${encoded}.${sig}`;
+}
+
+function verifySignedToken<T extends SignedPayloadBase>(token: string | undefined | null): T | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, providedSig] = parts;
+  if (!encoded || !providedSig) return null;
+
+  const expectedSig = signPayload(encoded);
+  const providedBuf = Buffer.from(providedSig, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (providedBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(providedBuf, expectedBuf)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as T;
+    if (typeof parsed.exp !== 'number' || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export interface PaymentOrderProof {
+  userId: string;
+  razorpayOrderId: string;
+  amount: number;
+  exp: number;
+}
+
+export interface PaymentVerificationProof {
+  userId: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  amount: number;
+  exp: number;
+}
+
+export function createPaymentOrderProof(data: Omit<PaymentOrderProof, 'exp'>): string {
+  return createSignedToken(data, 1000 * 60 * 15);
+}
+
+export function verifyPaymentOrderProof(token: string | undefined | null): PaymentOrderProof | null {
+  const parsed = verifySignedToken<PaymentOrderProof>(token);
+  if (!parsed?.userId || !parsed?.razorpayOrderId || typeof parsed.amount !== 'number') return null;
+  return parsed;
+}
+
+export function createPaymentVerificationProof(
+  data: Omit<PaymentVerificationProof, 'exp'>
+): string {
+  return createSignedToken(data, 1000 * 60 * 10);
+}
+
+export function verifyPaymentVerificationProof(
+  token: string | undefined | null
+): PaymentVerificationProof | null {
+  const parsed = verifySignedToken<PaymentVerificationProof>(token);
+  if (
+    !parsed?.userId ||
+    !parsed?.razorpayOrderId ||
+    !parsed?.razorpayPaymentId ||
+    typeof parsed.amount !== 'number'
+  ) {
+    return null;
+  }
+  return parsed;
+}

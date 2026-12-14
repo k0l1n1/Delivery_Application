@@ -7,7 +7,10 @@ import { useAuth } from '@/lib/store/auth-context';
 interface OrderContextType {
   orders: Order[];
   isLoaded: boolean;
-  createOrder: (orderData: Omit<Order, 'id' | 'created_at' | 'updated_at'>) => Order;
+  createOrder: (
+    orderData: Omit<Order, 'id' | 'created_at' | 'updated_at'>,
+    options?: { couponCode?: string; paymentVerificationToken?: string }
+  ) => Promise<Order>;
   getOrderById: (orderId: string) => Order | undefined;
   updateOrderStatus: (orderId: string, newStatus: OrderStatus) => void;
   cancelOrder: (orderId: string) => void;
@@ -137,7 +140,10 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const createOrder = (orderData: Omit<Order, 'id' | 'created_at' | 'updated_at'>): Order => {
+  const createOrder = async (
+    orderData: Omit<Order, 'id' | 'created_at' | 'updated_at'>,
+    options?: { couponCode?: string; paymentVerificationToken?: string }
+  ): Promise<Order> => {
     const newOrder: Order = {
       ...orderData,
       id: `order-${Date.now()}`,
@@ -145,29 +151,25 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       updated_at: new Date().toISOString(),
     };
 
-    const updated = [newOrder, ...orders];
-    saveOrders(updated);
-
-    fetch('/api/orders', {
+    const res = await fetch('/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'create', order: newOrder }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json?.order) {
-          setOrders((prev) => {
-            const synced = prev.map((o) =>
-              o.order_number === newOrder.order_number ? { ...o, ...json.order } : o
-            );
-            localStorage.setItem('millet_orders', JSON.stringify(synced));
-            return synced;
-          });
-        }
-      })
-      .catch(() => {});
+      body: JSON.stringify({
+        action: 'create',
+        order: newOrder,
+        couponCode: options?.couponCode,
+        paymentVerificationToken: options?.paymentVerificationToken,
+      }),
+    });
 
-    return newOrder;
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(json?.error || 'Could not place order.');
+    }
+
+    const finalOrder: Order = json?.order ? { ...newOrder, ...json.order } : newOrder;
+    saveOrders([finalOrder, ...orders]);
+    return finalOrder;
   };
 
   const getOrderById = (orderId: string): Order | undefined => {

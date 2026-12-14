@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { getSessionFromRequest } from '@/lib/server/session';
+import { getSessionFromRequest, verifyPaymentVerificationProof } from '@/lib/server/session';
+import { isPickupOrder } from '@/lib/utils';
 
 function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -110,10 +111,246 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Please sign in to place an order.' }, { status: 401 });
       }
 
-      const { order } = body;
+      const { order, couponCode, paymentVerificationToken } = body;
       const targetUserId = UUID_REGEX.test(session.id) ? session.id : order?.user_id;
       if (!order || !UUID_REGEX.test(targetUserId) || !UUID_REGEX.test(order.restaurant_id)) {
         return NextResponse.json({ skipped: true });
+      }
+
+      const paymentProof = verifyPaymentVerificationProof(paymentVerificationToken);
+      if (!paymentProof || paymentProof.userId !== session.id) {
+        return NextResponse.json(
+          { error: 'Verified payment is required before placing an order.' },
+          { status: 403 }
+        );
+      }
+
+      const rawItems = Array.isArray(order.items) ? order.items : [];
+      if (rawItems.length === 0) {
+        return NextResponse.json({ error: 'Your bag is empty.' }, { status: 400 });
+      }
+
+      const { data: restaurantRow } = await supabase
+        .from('restaurants')
+        .select('*')
+        .eq('id', order.restaurant_id)
+        .maybeSingle();
+
+      if (!restaurantRow || restaurantRow.is_active === false) {
+        return NextResponse.json(
+          { error: 'This restaurant outlet is currently unavailable.' },
+          { status: 400 }
+        );
+      }
+
+      const itemIds = Array.from(
+        new Set(
+          rawItems
+            .map((it: { food_item_id?: string }) => it.food_item_id)
+            .filter((id: unknown): id is string => typeof id === 'string' && UUID_REGEX.test(id))
+        )
+      );
+
+      if (itemIds.length === 0 || itemIds.length !== new Set(rawItems.map((i: { food_item_id?: string }) => i.food_item_id)).size) {
+        return NextResponse.json({ error: 'Invalid menu items in order.' }, { status: 400 });
+      }
+
+      const [{ data: foodRows }, { data: custRows }, { data: settingsRow }] = await Promise.all([
+        supabase.from('food_items').select('*').in('id', itemIds),
+        supabase.from('food_customizations').select('*').in('food_item_id', itemIds),
+        supabase
+          .from('food_categories')
+          .select('description')
+          .eq('slug', '__site_settings__')
+          .maybeSingle(),
+      ]);
+
+      const foodMap = new Map<string, Record<string, unknown>>(
+        (foodRows || []).map((f: Record<string, unknown>) => [String(f.id), f])
+      );
+
+      const stockFromCust = new Map<string, number>();
+      const custOptionPriceMap = new Map<string, number>();
+      for (const c of (custRows || []) as Array<{
+        food_item_id: string;
+        name: string;
+        options?: Array<{ id?: string; stock_count?: number; price_in_paise?: number; price?: number }>;
+      }>) {
+        if (c.name === '__stock__' && typeof c.options?.[0]?.stock_count === 'number') {
+          stockFromCust.set(c.food_item_id, c.options[0].stock_count);
+          continue;
+        }
+        for (const opt of c.options || []) {
+          if (opt.id) {
+            const p = Math.max(0, Math.round(Number(opt.price_in_paise ?? opt.price ?? 0)));
+            custOptionPriceMap.set(`${c.food_item_id}:${opt.id}`, p);
+          }
+        }
+      }
+
+      const totalQtyRequested = new Map<string, number>();
+      let serverSubtotal = 0;
+      const verifiedOrderItems: Array<{
+        food_item_id: string;
+        food_name: string;
+        quantity: number;
+        unit_price: number;
+        total_price: number;
+        selected_customizations: unknown[];
+      }> = [];
+
+      for (const rawItem of rawItems) {
+        const foodId = String(rawItem.food_item_id || '');
+        const qty = Math.round(Number(rawItem.quantity));
+        if (!Number.isFinite(qty) || qty < 1 || qty > 50) {
+          return NextResponse.json({ error: 'Invalid item quantity.' }, { status: 400 });
+        }
+
+        const foodRow = foodMap.get(foodId);
+        if (!foodRow) {
+          return NextResponse.json({ error: 'A selected dish is no longer on the menu.' }, { status: 400 });
+        }
+        if (foodRow.is_available === false) {
+          return NextResponse.json(
+            { error: `"${String(foodRow.name)}" is currently sold out.` },
+            { status: 409 }
+          );
+        }
+
+        const nextQtySum = (totalQtyRequested.get(foodId) || 0) + qty;
+        totalQtyRequested.set(foodId, nextQtySum);
+
+        const availableStock =
+          typeof foodRow.stock_count === 'number'
+            ? foodRow.stock_count
+            : stockFromCust.get(foodId);
+        if (typeof availableStock === 'number' && nextQtySum > availableStock) {
+          return NextResponse.json(
+            { error: `Only ${availableStock} left for "${String(foodRow.name)}".` },
+            { status: 409 }
+          );
+        }
+
+        const basePrice = Math.max(0, Math.round(Number(foodRow.price || 0)));
+        const selectedCusts = Array.isArray(rawItem.selected_customizations)
+          ? rawItem.selected_customizations
+          : [];
+        let custTotal = 0;
+        const sanitizedCusts: Array<Record<string, unknown>> = [];
+        for (const c of selectedCusts) {
+          const optId = c?.option_id ? String(c.option_id) : '';
+          const verifiedOptPrice = optId ? custOptionPriceMap.get(`${foodId}:${optId}`) ?? 0 : 0;
+          custTotal += verifiedOptPrice;
+          sanitizedCusts.push({
+            group_name: String(c?.group_name || ''),
+            option_id: optId,
+            option_name: String(c?.option_name || ''),
+            price_in_paise: verifiedOptPrice,
+          });
+        }
+
+        const unitPrice = basePrice + custTotal;
+        const lineTotal = unitPrice * qty;
+        serverSubtotal += lineTotal;
+
+        verifiedOrderItems.push({
+          food_item_id: foodId,
+          food_name: String(foodRow.name),
+          quantity: qty,
+          unit_price: unitPrice,
+          total_price: lineTotal,
+          selected_customizations: sanitizedCusts,
+        });
+      }
+
+      const minOrder = Number(restaurantRow.minimum_order || 0);
+      if (minOrder > 0 && serverSubtotal < minOrder) {
+        return NextResponse.json(
+          { error: `Minimum order amount is ₹${Math.round(minOrder / 100)}.` },
+          { status: 400 }
+        );
+      }
+
+      let serverDeliveryFee = 0;
+      const pickup = isPickupOrder(order);
+      if (!pickup) {
+        let parsedSettings: {
+          deliveryLocations?: string[];
+          locationFees?: Record<string, number>;
+        } = {};
+        try {
+          if (settingsRow?.description) {
+            parsedSettings = JSON.parse(settingsRow.description);
+          }
+        } catch {}
+
+        const locName = String(order.delivery_address?.building_name || '').trim();
+        if (
+          Array.isArray(parsedSettings.deliveryLocations) &&
+          parsedSettings.deliveryLocations.length > 0 &&
+          !parsedSettings.deliveryLocations.includes(locName)
+        ) {
+          return NextResponse.json(
+            { error: 'Please select a valid campus delivery location.' },
+            { status: 400 }
+          );
+        }
+
+        const fallbackFee =
+          serverSubtotal >= 150000 ? 0 : Math.max(0, Number(restaurantRow.delivery_fee ?? 0));
+        if (
+          locName &&
+          parsedSettings.locationFees &&
+          typeof parsedSettings.locationFees[locName] === 'number'
+        ) {
+          serverDeliveryFee = Math.max(0, Math.round(parsedSettings.locationFees[locName]));
+        } else {
+          serverDeliveryFee = fallbackFee;
+        }
+      }
+
+      const serverTaxAmount = Math.round(serverSubtotal * 0.05);
+
+      let serverDiscountAmount = 0;
+      const cleanCouponCode =
+        typeof couponCode === 'string' && couponCode.trim() ? couponCode.trim().toUpperCase() : '';
+      if (cleanCouponCode) {
+        const { data: couponRow } = await supabase
+          .from('coupons')
+          .select('*')
+          .eq('code', cleanCouponCode)
+          .eq('is_active', true)
+          .maybeSingle();
+
+        if (!couponRow) {
+          return NextResponse.json({ error: 'Coupon is invalid or expired.' }, { status: 400 });
+        }
+        if (serverSubtotal < Number(couponRow.min_order_amount || 0)) {
+          return NextResponse.json(
+            { error: `Order must be at least ₹${Math.round(Number(couponRow.min_order_amount) / 100)} to use this coupon.` },
+            { status: 400 }
+          );
+        }
+        if (couponRow.discount_type === 'percentage') {
+          const pctDiscount = Math.round((serverSubtotal * Number(couponRow.discount_value || 0)) / 100);
+          serverDiscountAmount = couponRow.max_discount_amount
+            ? Math.min(pctDiscount, Number(couponRow.max_discount_amount))
+            : pctDiscount;
+        } else {
+          serverDiscountAmount = Math.max(0, Number(couponRow.discount_value || 0));
+        }
+      }
+
+      const serverTotalAmount = Math.max(
+        0,
+        serverSubtotal + serverDeliveryFee + serverTaxAmount - serverDiscountAmount
+      );
+
+      if (paymentProof.amount !== serverTotalAmount) {
+        return NextResponse.json(
+          { error: 'Price changed or did not match verified payment amount. Please refresh and try again.' },
+          { status: 400 }
+        );
       }
 
       const snapshot = {
@@ -131,14 +368,14 @@ export async function POST(req: NextRequest) {
           user_id: targetUserId,
           restaurant_id: order.restaurant_id,
           delivery_address_snapshot: snapshot,
-          status: order.status || 'placed',
-          subtotal_amount: order.subtotal_amount || 0,
-          delivery_fee: order.delivery_fee || 0,
-          tax_amount: order.tax_amount || 0,
-          discount_amount: order.discount_amount || 0,
-          total_amount: order.total_amount || 0,
-          payment_method: order.payment_method || 'razorpay',
-          payment_status: order.payment_status || 'completed',
+          status: 'placed',
+          subtotal_amount: serverSubtotal,
+          delivery_fee: serverDeliveryFee,
+          tax_amount: serverTaxAmount,
+          discount_amount: serverDiscountAmount,
+          total_amount: serverTotalAmount,
+          payment_method: order.payment_method === 'cod' ? 'cod' : 'razorpay',
+          payment_status: 'completed',
           special_instructions: order.special_instructions || null,
         })
         .select()
@@ -148,66 +385,53 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: orderErr?.message || 'Insert failed' }, { status: 400 });
       }
 
-      if (Array.isArray(order.items) && order.items.length > 0) {
-        const orderItems = order.items
-          .filter((it: { food_item_id: string }) => UUID_REGEX.test(it.food_item_id))
-          .map((it: { food_item_id: string; food_name: string; quantity: number; unit_price: number; total_price: number; selected_customizations?: unknown[] }) => ({
-            order_id: insertedOrder.id,
-            food_item_id: it.food_item_id,
-            food_name: it.food_name,
-            quantity: it.quantity,
-            unit_price: it.unit_price,
-            total_price: it.total_price,
-            selected_customizations: it.selected_customizations || [],
-          }));
+      if (verifiedOrderItems.length > 0) {
+        const orderItems = verifiedOrderItems.map((it) => ({
+          order_id: insertedOrder.id,
+          food_item_id: it.food_item_id,
+          food_name: it.food_name,
+          quantity: it.quantity,
+          unit_price: it.unit_price,
+          total_price: it.total_price,
+          selected_customizations: it.selected_customizations,
+        }));
 
-        if (orderItems.length > 0) {
-          await supabase.from('order_items').insert(orderItems);
+        await supabase.from('order_items').insert(orderItems);
 
-          // Decrement item stock on server cleanly
-          const qtyByItem = new Map<string, number>();
-          for (const oi of orderItems) {
-            qtyByItem.set(oi.food_item_id, (qtyByItem.get(oi.food_item_id) || 0) + oi.quantity);
-          }
+        // Decrement item stock on server cleanly
+        for (const [foodItemId, qty] of totalQtyRequested.entries()) {
+          const foodRow = foodMap.get(foodItemId);
+          if (!foodRow) continue;
 
-          for (const [foodItemId, qty] of qtyByItem.entries()) {
-            const { data: foodRow } = await supabase
+          if (typeof foodRow.stock_count === 'number') {
+            const nextStock = Math.max(0, foodRow.stock_count - qty);
+            await supabase
               .from('food_items')
-              .select('*')
-              .eq('id', foodItemId)
+              .update({
+                stock_count: nextStock,
+                is_available: nextStock > 0 ? foodRow.is_available : false,
+              })
+              .eq('id', foodItemId);
+          } else {
+            const { data: stockCust } = await supabase
+              .from('food_customizations')
+              .select('id, options')
+              .eq('food_item_id', foodItemId)
+              .eq('name', '__stock__')
               .maybeSingle();
-            if (!foodRow) continue;
 
-            if (typeof foodRow.stock_count === 'number') {
-              const nextStock = Math.max(0, foodRow.stock_count - qty);
+            const currentStock = stockCust?.options?.[0]?.stock_count;
+            if (stockCust && typeof currentStock === 'number') {
+              const nextStock = Math.max(0, currentStock - qty);
               await supabase
-                .from('food_items')
-                .update({
-                  stock_count: nextStock,
-                  is_available: nextStock > 0 ? foodRow.is_available : false,
-                })
-                .eq('id', foodItemId);
-            } else {
-              const { data: stockCust } = await supabase
                 .from('food_customizations')
-                .select('id, options')
-                .eq('food_item_id', foodItemId)
-                .eq('name', '__stock__')
-                .maybeSingle();
-
-              const currentStock = stockCust?.options?.[0]?.stock_count;
-              if (stockCust && typeof currentStock === 'number') {
-                const nextStock = Math.max(0, currentStock - qty);
+                .update({ options: [{ stock_count: nextStock }] })
+                .eq('id', stockCust.id);
+              if (nextStock <= 0) {
                 await supabase
-                  .from('food_customizations')
-                  .update({ options: [{ stock_count: nextStock }] })
-                  .eq('id', stockCust.id);
-                if (nextStock <= 0) {
-                  await supabase
-                    .from('food_items')
-                    .update({ is_available: false })
-                    .eq('id', foodItemId);
-                }
+                  .from('food_items')
+                  .update({ is_available: false })
+                  .eq('id', foodItemId);
               }
             }
           }
@@ -218,7 +442,16 @@ export async function POST(req: NextRequest) {
         order: {
           ...insertedOrder,
           delivery_address: insertedOrder.delivery_address_snapshot,
-          items: order.items || [],
+          restaurant_name: restaurantRow.name || order.restaurant_name || 'MILLET CAFE',
+          customer_name: snapshot.customer_name || 'Customer',
+          customer_phone: snapshot.customer_phone || '',
+          alternate_phone: snapshot.alternate_phone || '',
+          student_roll_no: snapshot.student_roll_no || '',
+          items: verifiedOrderItems.map((vi, idx) => ({
+            id: `oi-${idx}`,
+            order_id: insertedOrder.id,
+            ...vi,
+          })),
         },
       });
     }

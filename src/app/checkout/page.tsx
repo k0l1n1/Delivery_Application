@@ -42,6 +42,7 @@ export default function CheckoutPage() {
     taxAmount,
     discountAmount,
     totalAmount,
+    appliedCoupon,
     isLoaded: cartLoaded,
     clearCart,
   } = useCart();
@@ -346,21 +347,31 @@ export default function CheckoutPage() {
           description: `Order from ${restaurantName}`,
           order_id: orderData.id,
           handler: async (response: any) => {
-            const verifyRes = await fetch('/api/payments/razorpay/verify', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-              }),
-            });
+            try {
+              const verifyRes = await fetch('/api/payments/razorpay/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                  orderProofToken: orderData.orderProofToken,
+                }),
+              });
 
-            const verifyData = await verifyRes.json();
-            if (verifyData.success) {
-              completeAndRedirectOrder('razorpay', 'completed');
-            } else {
-              setCheckoutError('Payment verification failed. Please try again.');
+              const verifyData = await verifyRes.json();
+              if (verifyRes.ok && verifyData.success) {
+                await completeAndRedirectOrder(
+                  'razorpay',
+                  'completed',
+                  verifyData.paymentVerificationToken
+                );
+              } else {
+                setCheckoutError(verifyData.message || 'Payment verification failed. Please try again.');
+                setIsProcessing(false);
+              }
+            } catch (handlerErr: any) {
+              setCheckoutError(handlerErr?.message || 'Payment verification failed.');
               setIsProcessing(false);
             }
           },
@@ -379,7 +390,7 @@ export default function CheckoutPage() {
           setIsProcessing(false);
         });
       } else {
-        // Simulation mode
+        // Simulation mode (only active when live Razorpay keys are not set)
         const simPaymentId = `pay_sim_${Date.now()}`;
         const verifyRes = await fetch('/api/payments/razorpay/verify', {
           method: 'POST',
@@ -388,12 +399,19 @@ export default function CheckoutPage() {
             razorpay_order_id: orderData.id,
             razorpay_payment_id: simPaymentId,
             is_simulated: true,
+            orderProofToken: orderData.orderProofToken,
           }),
         });
 
         const verifyData = await verifyRes.json();
-        if (verifyData.success) {
-          completeAndRedirectOrder('razorpay', 'completed');
+        if (verifyRes.ok && verifyData.success) {
+          await completeAndRedirectOrder(
+            'razorpay',
+            'completed',
+            verifyData.paymentVerificationToken
+          );
+        } else {
+          throw new Error(verifyData.message || 'Payment verification failed.');
         }
       }
     } catch (err: any) {
@@ -402,50 +420,60 @@ export default function CheckoutPage() {
     }
   };
 
-  const completeAndRedirectOrder = (method: PaymentMethod, payStatus: 'completed' | 'pending') => {
+  const completeAndRedirectOrder = async (
+    method: PaymentMethod,
+    payStatus: 'completed' | 'pending',
+    paymentVerificationToken?: string
+  ) => {
     const orderNumber = generateOrderNumber();
-    const order = createOrder({
-      order_number: orderNumber,
-      user_id: user?.id || 'guest-user',
-      customer_name: customerName || user?.full_name || 'Customer',
-      customer_phone: customerPhone || user?.phone || '',
-      alternate_phone: alternatePhone.trim() || undefined,
-      student_roll_no: studentRoll,
-      restaurant_id: restaurantId || 'millet-main',
-      restaurant_name: restaurantName || 'MILLET CAFE – Central Hub',
-      delivery_address:
-        fulfillmentType === 'pickup'
-          ? {
-              id: 'pickup',
-              user_id: user?.id || 'guest',
-              label: 'Restaurant Pickup',
-              building_name: 'Pick up from Restaurant',
-              block_wing: '',
-              room_number: '',
-              street_address: restaurantName || 'MILLET CAFE',
-              is_default: true,
-            }
-          : selectedAddress!,
-      status: 'placed',
-      subtotal_amount: subtotal,
-      delivery_fee: effectiveDeliveryFee,
-      tax_amount: taxAmount,
-      discount_amount: discountAmount,
-      total_amount: effectiveTotalAmount,
-      payment_method: method,
-      payment_status: payStatus,
-      special_instructions: deliveryInstructions,
-      items: items.map((item, idx) => ({
-        id: `oi-${Date.now()}-${idx}`,
-        order_id: '',
-        food_item_id: item.food_item_id,
-        food_name: item.name,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        total_price: item.total_price,
-        selected_customizations: item.selected_customizations,
-      })),
-    });
+    const order = await createOrder(
+      {
+        order_number: orderNumber,
+        user_id: user?.id || 'guest-user',
+        customer_name: customerName || user?.full_name || 'Customer',
+        customer_phone: customerPhone || user?.phone || '',
+        alternate_phone: alternatePhone.trim() || undefined,
+        student_roll_no: studentRoll,
+        restaurant_id: restaurantId || 'millet-main',
+        restaurant_name: restaurantName || 'MILLET CAFE – Central Hub',
+        delivery_address:
+          fulfillmentType === 'pickup'
+            ? {
+                id: 'pickup',
+                user_id: user?.id || 'guest',
+                label: 'Restaurant Pickup',
+                building_name: 'Pick up from Restaurant',
+                block_wing: '',
+                room_number: '',
+                street_address: restaurantName || 'MILLET CAFE',
+                is_default: true,
+              }
+            : selectedAddress!,
+        status: 'placed',
+        subtotal_amount: subtotal,
+        delivery_fee: effectiveDeliveryFee,
+        tax_amount: taxAmount,
+        discount_amount: discountAmount,
+        total_amount: effectiveTotalAmount,
+        payment_method: method,
+        payment_status: payStatus,
+        special_instructions: deliveryInstructions,
+        items: items.map((item, idx) => ({
+          id: `oi-${Date.now()}-${idx}`,
+          order_id: '',
+          food_item_id: item.food_item_id,
+          food_name: item.name,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          total_price: item.total_price,
+          selected_customizations: item.selected_customizations,
+        })),
+      },
+      {
+        couponCode: appliedCoupon?.code,
+        paymentVerificationToken,
+      }
+    );
 
     decrementStock(
       items.map((item) => ({
