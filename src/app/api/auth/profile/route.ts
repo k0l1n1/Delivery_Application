@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
 
       let query = supabase.from('profiles').select('*');
       if (email) {
-        query = query.eq('email', email);
+        query = query.ilike('email', String(email).trim());
       } else if (phone) {
         query = query.eq('phone', phone);
       } else {
@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
       const { data: existingProfile } = await supabase
         .from('profiles')
         .select('*')
-        .eq('email', authUser.email)
+        .ilike('email', authUser.email)
         .maybeSingle();
 
       if (existingProfile) {

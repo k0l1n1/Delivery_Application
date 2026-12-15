@@ -281,6 +281,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const confirmLogout = () => {
     setShowSignOutConfirm(false);
     setAuthTransition({ type: 'signout', name: user?.full_name });
+    supabase?.auth.signOut().catch(() => {});
     fetch('/api/auth/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
