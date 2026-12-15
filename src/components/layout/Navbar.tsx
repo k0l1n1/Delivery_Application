@@ -120,7 +120,9 @@ export default function Navbar() {
             )}
 
             {/* Account Option */}
-            {user ? (
+            {user ? (() => {
+              const safeName = (user.full_name || user.email?.split('@')[0] || 'User').trim() || 'User';
+              return (
               <div className="relative" ref={dropdownRef}>
                 <button
                   type="button"
@@ -130,10 +132,10 @@ export default function Navbar() {
                   className="flex items-center gap-1.5 sm:gap-2 min-h-[40px] p-1 sm:p-1.5 sm:pl-2.5 rounded-full border border-noir-200 dark:border-noir-800 bg-noir-50 dark:bg-noir-900 hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors"
                 >
                   <span className="text-xs font-medium text-black dark:text-white hidden sm:inline">
-                    {user.full_name.split(' ')[0]}
+                    {safeName.split(' ')[0]}
                   </span>
                   <div className="w-7 h-7 rounded-full bg-[#1A1714] text-white flex items-center justify-center text-xs font-bold font-mono">
-                    {user.full_name.charAt(0)}
+                    {safeName.charAt(0).toUpperCase()}
                   </div>
                   <ChevronDown className="w-3.5 h-3.5 text-noir-500 mr-0.5 hidden sm:block" />
                 </button>
@@ -141,7 +143,7 @@ export default function Navbar() {
                 {userDropdownOpen && (
                   <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-noir-900 border border-noir-200 dark:border-noir-800 rounded-2xl shadow-elevated p-2 z-50">
                     <div className="px-3 py-2 border-b border-noir-100 dark:border-noir-800">
-                      <p className="text-xs font-semibold text-black dark:text-white">{user.full_name}</p>
+                      <p className="text-xs font-semibold text-black dark:text-white">{safeName}</p>
                       {user.email && (
                         <p className="text-[11px] text-noir-500 dark:text-noir-400 truncate font-mono">
                           {user.email}
@@ -222,7 +224,8 @@ export default function Navbar() {
                   </div>
                 )}
               </div>
-            ) : (
+              );
+            })() : (
               <Link
                 href="/auth/login"
                 className="px-3.5 sm:px-4 min-h-[40px] inline-flex items-center text-xs font-semibold text-[#1A1714] bg-[#F5C443] hover:bg-[#EAB32E] rounded-full transition-colors whitespace-nowrap"

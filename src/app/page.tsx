@@ -92,63 +92,61 @@ export default function HomePage() {
   // Filter food items
   const filteredItems = useMemo(() => {
     return allFoodItems.filter(({ item }) => {
+      const name = (item.name || '').toLowerCase();
+      const desc = (item.description || '').toLowerCase();
+      const cat = (item.category_name || '').toLowerCase();
+      const slug = (item.slug || '').toLowerCase();
+
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchName = item.name.toLowerCase().includes(q);
-        const matchDesc = item.description.toLowerCase().includes(q);
-        const matchCat = item.category_name?.toLowerCase().includes(q);
-        if (!matchName && !matchDesc && !matchCat) return false;
+        if (!name.includes(q) && !desc.includes(q) && !cat.includes(q)) return false;
       }
 
       if (selectedCategory === 'all') return true;
 
       if (selectedCategory === 'combo') {
-        return (
-          item.category_name?.toLowerCase() === 'combo' ||
-          item.slug.includes('combo') ||
-          item.name.toLowerCase().includes('combo')
-        );
+        return cat === 'combo' || slug.includes('combo') || name.includes('combo');
       }
 
       if (selectedCategory === 'non-veg') {
-        return !item.is_veg || item.category_name?.toLowerCase() === 'non veg';
+        return !item.is_veg || cat === 'non veg';
       }
 
       if (selectedCategory === 'veg') {
-        return item.is_veg || item.category_name?.toLowerCase() === 'veg';
+        return item.is_veg || cat === 'veg';
       }
 
       if (selectedCategory === 'drinks') {
         return (
-          item.category_name?.toLowerCase() === 'drinks' ||
-          item.slug.includes('brew') ||
-          item.slug.includes('juice') ||
-          item.slug.includes('detox') ||
-          item.slug.includes('coffee') ||
-          item.slug.includes('tea') ||
-          item.slug.includes('buttermilk') ||
-          item.slug.includes('chaas') ||
-          item.name.toLowerCase().includes('brew') ||
-          item.name.toLowerCase().includes('juice') ||
-          item.name.toLowerCase().includes('tea') ||
-          item.name.toLowerCase().includes('coffee')
+          cat === 'drinks' ||
+          slug.includes('brew') ||
+          slug.includes('juice') ||
+          slug.includes('detox') ||
+          slug.includes('coffee') ||
+          slug.includes('tea') ||
+          slug.includes('buttermilk') ||
+          slug.includes('chaas') ||
+          name.includes('brew') ||
+          name.includes('juice') ||
+          name.includes('tea') ||
+          name.includes('coffee')
         );
       }
 
       if (selectedCategory === 'snacks') {
         return (
-          item.category_name?.toLowerCase() === 'snacks' ||
-          item.slug.includes('wrap') ||
-          item.slug.includes('roll') ||
-          item.slug.includes('burger') ||
-          item.slug.includes('brownie') ||
-          item.slug.includes('snack') ||
-          item.slug.includes('tikka') ||
-          item.name.toLowerCase().includes('wrap') ||
-          item.name.toLowerCase().includes('roll') ||
-          item.name.toLowerCase().includes('burger') ||
-          item.name.toLowerCase().includes('brownie') ||
-          item.name.toLowerCase().includes('snack')
+          cat === 'snacks' ||
+          slug.includes('wrap') ||
+          slug.includes('roll') ||
+          slug.includes('burger') ||
+          slug.includes('brownie') ||
+          slug.includes('snack') ||
+          slug.includes('tikka') ||
+          name.includes('wrap') ||
+          name.includes('roll') ||
+          name.includes('burger') ||
+          name.includes('brownie') ||
+          name.includes('snack')
         );
       }
 

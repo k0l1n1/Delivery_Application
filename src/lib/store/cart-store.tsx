@@ -48,13 +48,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const savedCart = localStorage.getItem('noir_cart');
       if (savedCart) {
         const parsed = JSON.parse(savedCart);
-        setItems(parsed.items || []);
-        setRestaurantId(parsed.restaurantId || null);
-        setRestaurantName(parsed.restaurantName || null);
+        const safeItems = Array.isArray(parsed?.items)
+          ? parsed.items.map((it: CartItem) => ({
+              ...it,
+              selected_customizations: Array.isArray(it?.selected_customizations)
+                ? it.selected_customizations
+                : [],
+            }))
+          : [];
+        setItems(safeItems);
+        setRestaurantId(parsed?.restaurantId || null);
+        setRestaurantName(parsed?.restaurantName || null);
         setRestaurantDeliveryFee(
-          typeof parsed.restaurantDeliveryFee === 'number' ? parsed.restaurantDeliveryFee : 1000
+          typeof parsed?.restaurantDeliveryFee === 'number' ? parsed.restaurantDeliveryFee : 1000
         );
-        setAppliedCoupon(parsed.appliedCoupon || null);
+        setAppliedCoupon(parsed?.appliedCoupon || null);
       }
     } catch {
       // ignore
@@ -89,8 +97,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const liveItem = liveItemsMap.get(cartItem.food_item_id);
       if (!liveItem) return cartItem;
 
-      const optionsTotal = cartItem.selected_customizations.reduce(
-        (acc, opt) => acc + opt.price_in_paise,
+      const optionsTotal = (cartItem.selected_customizations || []).reduce(
+        (acc, opt) => acc + (opt.price_in_paise || 0),
         0
       );
       const nextUnitPrice = liveItem.price + optionsTotal;

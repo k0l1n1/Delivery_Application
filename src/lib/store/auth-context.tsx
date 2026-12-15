@@ -59,6 +59,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (savedUser) {
           const parsedUser = JSON.parse(savedUser);
+          if (!parsedUser || typeof parsedUser !== 'object') {
+            localStorage.removeItem('millet_user_profile');
+            setUser(null);
+            setAddresses([]);
+            return;
+          }
           if (isSupabaseConfigured) {
             try {
               const res = await fetch('/api/auth/profile', { cache: 'no-store' });
@@ -77,7 +83,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 ...parsedUser,
                 id: json.profile.id,
                 email: json.profile.email || parsedUser.email,
-                full_name: json.profile.full_name || parsedUser.full_name,
+                full_name:
+                  json.profile.full_name ||
+                  parsedUser.full_name ||
+                  json.profile.email?.split('@')[0] ||
+                  'Customer',
                 role: json.profile.role,
               };
               setUser(verifiedUser);

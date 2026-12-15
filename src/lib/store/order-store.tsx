@@ -73,11 +73,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     try {
       const savedOrders = localStorage.getItem('millet_orders');
       if (savedOrders) {
-        const parsed = JSON.parse(savedOrders) as Order[];
+        const parsedRaw = JSON.parse(savedOrders);
+        const parsed = Array.isArray(parsedRaw) ? (parsedRaw as Order[]) : [];
         const scoped =
           user.role === 'customer'
-            ? parsed.filter((o) => o.user_id === user.id)
-            : parsed;
+            ? parsed.filter((o) => o && o.user_id === user.id)
+            : parsed.filter(Boolean);
         setOrders(scoped);
       } else {
         setOrders([]);
@@ -93,11 +94,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     const handleStorage = (e: StorageEvent) => {
       if (e.key === 'millet_orders' && e.newValue) {
         try {
-          const parsed = JSON.parse(e.newValue) as Order[];
+          const parsedRaw = JSON.parse(e.newValue);
+          const parsed = Array.isArray(parsedRaw) ? (parsedRaw as Order[]) : [];
           const scoped =
             user.role === 'customer'
-              ? parsed.filter((o) => o.user_id === user.id)
-              : parsed;
+              ? parsed.filter((o) => o && o.user_id === user.id)
+              : parsed.filter(Boolean);
           setOrders(scoped);
         } catch {
           // ignore

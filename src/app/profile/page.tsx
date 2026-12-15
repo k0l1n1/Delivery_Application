@@ -185,11 +185,13 @@ export default function ProfilePage() {
       <div className="bg-white rounded-3xl border border-noir-200 p-5 sm:p-8 shadow-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6">
         <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
           <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-full bg-[#F5C443] text-[#1A1714] font-mono text-lg sm:text-xl font-bold flex items-center justify-center">
-            {user.full_name.charAt(0)}
+            {(user.full_name || user.email || 'U').charAt(0).toUpperCase()}
           </div>
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-extrabold text-black truncate">{user.full_name}</h1>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-black truncate">
+                {user.full_name || user.email?.split('@')[0] || 'Customer'}
+              </h1>
               <span className="text-[10px] font-mono uppercase bg-noir-100 text-black px-2 py-0.5 rounded-full border border-noir-300">
                 {user.roll_number || 'Campus Member'}
               </span>
@@ -321,17 +323,19 @@ export default function ProfilePage() {
                     ) : (
                       <>
                         Delivered to:{' '}
-                        {order.delivery_address.room_number ? (
+                        {order.delivery_address?.room_number ? (
                           <>
                             <strong className="text-[#1A1714] font-semibold">{order.delivery_address.room_number}</strong>,{' '}
                           </>
                         ) : null}
-                        <strong className="text-[#1A1714] font-semibold">{order.delivery_address.building_name}</strong>
+                        <strong className="text-[#1A1714] font-semibold">
+                          {order.delivery_address?.building_name || 'Campus'}
+                        </strong>
                       </>
                     )}
                   </p>
                   <p className="text-xs sm:text-[13px] text-[#5E5850] leading-relaxed break-words">
-                    {order.items.map((i) => `${i.quantity}x ${i.food_name}`).join(', ')}
+                    {(order.items || []).map((i) => `${i.quantity}x ${i.food_name}`).join(', ')}
                   </p>
                   <p className="text-xs text-[#5E5850]">
                     {formatDate(order.created_at)} · Total{' '}
