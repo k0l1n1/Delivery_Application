@@ -47,7 +47,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 
-type AdminTab = 'overview' | 'menu' | 'canteens' | 'locations' | 'coupons' | 'announcements' | 'orders' | 'storefront';
+type AdminTab = 'overview' | 'menu' | 'canteens' | 'locations' | 'coupons' | 'orders' | 'storefront';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -99,12 +99,11 @@ export default function AdminDashboard() {
       'canteens',
       'locations',
       'coupons',
-      'announcements',
       'orders',
       'storefront',
     ];
     const saved = readSessionState<{
-      activeTab?: AdminTab;
+      activeTab?: AdminTab | 'announcements';
       sidebarOpen?: boolean;
       menuSearch?: string;
       selectedOutletId?: string;
@@ -117,12 +116,14 @@ export default function AdminDashboard() {
     }
 
     const syncTabFromUrl = () => {
-      const urlTab = new URLSearchParams(window.location.search).get('tab') as AdminTab | null;
+      const rawUrlTab = new URLSearchParams(window.location.search).get('tab');
+      const urlTab = (rawUrlTab === 'announcements' ? 'storefront' : rawUrlTab) as AdminTab | null;
+      const savedTab = saved.activeTab === 'announcements' ? 'storefront' : saved.activeTab;
       if (urlTab && validTabs.includes(urlTab)) {
         setActiveTabState(urlTab);
-      } else if (saved.activeTab && validTabs.includes(saved.activeTab)) {
-        setActiveTabState(saved.activeTab);
-        updateUrlParams({ tab: saved.activeTab === 'overview' ? null : saved.activeTab });
+      } else if (savedTab && validTabs.includes(savedTab)) {
+        setActiveTabState(savedTab);
+        updateUrlParams({ tab: savedTab === 'overview' ? null : savedTab });
       } else {
         setActiveTabState('overview');
       }
@@ -392,12 +393,6 @@ export default function AdminDashboard() {
     { id: 'canteens', label: 'Outlet Settings', icon: <Store className="w-4 h-4" />, count: restaurants.length },
     { id: 'locations', label: 'Delivery Locations', icon: <MapPin className="w-4 h-4" />, count: siteSettings.deliveryLocations.length },
     { id: 'coupons', label: 'Discount Coupons', icon: <TicketPercent className="w-4 h-4" />, count: coupons.length },
-    {
-      id: 'announcements',
-      label: 'Running Ticker',
-      icon: <Megaphone className="w-4 h-4" />,
-      count: (siteSettings.announcementMessages || (siteSettings.announcementText ? [siteSettings.announcementText] : [])).length,
-    },
     { id: 'orders', label: 'Order Tracking', icon: <Truck className="w-4 h-4" />, count: orders.length },
     { id: 'storefront', label: 'Storefront', icon: <SlidersHorizontal className="w-4 h-4" /> },
   ];
@@ -604,13 +599,6 @@ export default function AdminDashboard() {
                       <p className="text-[11px] text-[#6B655D]">Add places &amp; per-location charges</p>
                     </button>
                     <button
-                      onClick={() => setActiveTab('announcements')}
-                      className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
-                    >
-                      <p className="font-bold text-[#1A1714]">Running Ticker</p>
-                      <p className="text-[11px] text-[#6B655D]">Post offers &amp; scrolling notices</p>
-                    </button>
-                    <button
                       onClick={() => setActiveTab('canteens')}
                       className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
                     >
@@ -622,7 +610,7 @@ export default function AdminDashboard() {
                       className="p-4 rounded-2xl border border-[#E8E2D5] hover:border-[#F5C443] hover:bg-[#FAF8F3] text-left space-y-1 transition-colors"
                     >
                       <p className="font-bold text-[#1A1714]">Edit Storefront</p>
-                      <p className="text-[11px] text-[#6B655D]">Brand name, heading &amp; footer copy</p>
+                      <p className="text-[11px] text-[#6B655D]">Brand name, running ticker &amp; footer</p>
                     </button>
                     <button
                       onClick={() => setActiveTab('orders')}
@@ -1342,15 +1330,89 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* TAB: RUNNING TICKER / ANNOUNCEMENTS */}
-          {activeTab === 'announcements' && (
+          {/* TAB: STOREFRONT & RUNNING TICKER */}
+          {activeTab === 'storefront' && (
             <div className="space-y-6">
-              <div className="bg-white rounded-3xl border border-[#E8E2D5] p-6 shadow-subtle space-y-5">
+              <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-5">
                 <div>
-                  <h2 className="text-lg font-bold text-[#1A1714]">Running Notification Banner</h2>
-                  <p className="text-xs text-[#6B655D] font-mono">
-                    Post, edit, or remove scrolling offer &amp; announcement messages shown to customers on the main menu
+                  <h2 className="text-lg font-bold text-black">Storefront Branding &amp; Copy</h2>
+                  <p className="text-xs text-noir-500 font-mono">
+                    Edit what customers see in the Navbar, Homepage, and Footer
                   </p>
+                </div>
+
+                <form onSubmit={handleSaveStorefront} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-mono uppercase text-noir-500">Brand Name</label>
+                      <input
+                        type="text"
+                        required
+                        value={brandName}
+                        onChange={(e) => setBrandName(e.target.value)}
+                        className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-mono uppercase text-noir-500">Homepage Menu Heading</label>
+                      <input
+                        type="text"
+                        required
+                        value={menuTitle}
+                        onChange={(e) => setMenuTitle(e.target.value)}
+                        className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Operating Hours Notice</label>
+                    <input
+                      type="text"
+                      value={operatingHours}
+                      onChange={(e) => setOperatingHours(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-mono uppercase text-noir-500">Footer Description</label>
+                    <textarea
+                      rows={2}
+                      value={footerTagline}
+                      onChange={(e) => setFooterTagline(e.target.value)}
+                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-1">
+                    <button
+                      type="submit"
+                      className="px-6 py-2.5 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800 transition-colors"
+                    >
+                      Save Storefront Changes
+                    </button>
+                    {storefrontSaved && (
+                      <span className="text-xs font-mono text-emerald-600 flex items-center gap-1">
+                        <Check className="w-3.5 h-3.5" /> Saved
+                      </span>
+                    )}
+                  </div>
+                </form>
+              </div>
+
+              {/* Running Ticker / Notification Banner inside Storefront */}
+              <div className="bg-white rounded-3xl border border-[#E8E2D5] p-6 shadow-subtle space-y-5">
+                <div className="flex items-start gap-3">
+                  <div className="p-2.5 rounded-2xl bg-[#FAF8F3] border border-[#E8E2D5] text-[#1A1714]">
+                    <Megaphone className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-[#1A1714]">Running Notification Banner</h2>
+                    <p className="text-xs text-[#6B655D] font-mono">
+                      Post, edit, or remove scrolling offer &amp; announcement messages shown to customers on the main menu
+                    </p>
+                  </div>
                 </div>
 
                 {/* Post New Message Form */}
@@ -1444,95 +1506,6 @@ export default function AdminDashboard() {
                     </div>
                   );
                 })()}
-              </div>
-            </div>
-          )}
-
-          {/* TAB: STOREFRONT & LOCATIONS */}
-          {activeTab === 'storefront' && (
-            <div className="space-y-6">
-              <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-5">
-                <div>
-                  <h2 className="text-lg font-bold text-black">Storefront Branding &amp; Copy</h2>
-                  <p className="text-xs text-noir-500 font-mono">
-                    Edit what customers see in the Navbar, Homepage, and Footer
-                  </p>
-                </div>
-
-                <form onSubmit={handleSaveStorefront} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-xs font-mono uppercase text-noir-500">Brand Name</label>
-                      <input
-                        type="text"
-                        required
-                        value={brandName}
-                        onChange={(e) => setBrandName(e.target.value)}
-                        className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-mono uppercase text-noir-500">Homepage Menu Heading</label>
-                      <input
-                        type="text"
-                        required
-                        value={menuTitle}
-                        onChange={(e) => setMenuTitle(e.target.value)}
-                        className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-mono uppercase text-noir-500">Operating Hours Notice</label>
-                    <input
-                      type="text"
-                      value={operatingHours}
-                      onChange={(e) => setOperatingHours(e.target.value)}
-                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
-                    />
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-[#FAF8F3] border border-[#E8E2D5] flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-bold text-[#1A1714]">Running Notification Banner</p>
-                      <p className="text-[11px] text-[#6B655D]">
-                        Manage scrolling offer &amp; update messages shown between the menu header and categories.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('announcements')}
-                      className="px-4 py-2 rounded-full bg-[#F5C443] text-[#1A1714] hover:bg-[#EAB32E] text-xs font-semibold transition-colors"
-                    >
-                      Manage Running Ticker →
-                    </button>
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-mono uppercase text-noir-500">Footer Description</label>
-                    <textarea
-                      rows={2}
-                      value={footerTagline}
-                      onChange={(e) => setFooterTagline(e.target.value)}
-                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-3 pt-1">
-                    <button
-                      type="submit"
-                      className="px-6 py-2.5 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800 transition-colors"
-                    >
-                      Save Storefront Changes
-                    </button>
-                    {storefrontSaved && (
-                      <span className="text-xs font-mono text-emerald-600 flex items-center gap-1">
-                        <Check className="w-3.5 h-3.5" /> Saved
-                      </span>
-                    )}
-                  </div>
-                </form>
               </div>
             </div>
           )}
