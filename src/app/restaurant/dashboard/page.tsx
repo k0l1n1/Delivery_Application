@@ -400,21 +400,21 @@ export default function RestaurantOwnerDashboard() {
 
           <div className="bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle divide-y divide-noir-100">
             {items.map((item) => (
-              <div key={item.id} className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
+              <div key={item.id} className="p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 sm:gap-4">
+                <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
                   <div className="w-16 h-16 rounded-xl overflow-hidden bg-noir-100 relative flex-shrink-0">
                     <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`w-3 h-3 border ${
+                        className={`w-3 h-3 shrink-0 border ${
                           item.is_veg ? 'border-emerald-500' : 'border-rose-500'
                         } flex items-center justify-center p-0.5 rounded-sm`}
                       >
                         <span className={`w-1 h-1 rounded-full ${item.is_veg ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                       </span>
-                      <h4 className="font-bold text-sm text-black">{item.name}</h4>
+                      <h4 className="font-bold text-sm text-black truncate">{item.name}</h4>
                     </div>
                     <p className="text-xs text-noir-500 line-clamp-1">{item.description}</p>
                     <span className="font-mono font-bold text-xs text-black">
@@ -423,7 +423,7 @@ export default function RestaurantOwnerDashboard() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3 sm:gap-4 shrink-0">
                   <button
                     onClick={() => toggleItemAvailability(item.id)}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
