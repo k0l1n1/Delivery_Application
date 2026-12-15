@@ -194,7 +194,7 @@ export default function ProfilePage() {
                 {user.roll_number || 'Campus Member'}
               </span>
             </div>
-            <p className="text-xs text-noir-500 font-mono">
+            <p className="text-xs text-noir-500 font-mono break-all sm:break-words">
               {[user.email, user.phone].filter(Boolean).join(' • ')}
             </p>
           </div>
@@ -295,7 +295,7 @@ export default function ProfilePage() {
                 key={order.id}
                 className="bg-white rounded-2xl border border-noir-200 p-4 sm:p-6 shadow-subtle flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6"
               >
-                <div className="space-y-2">
+                <div className="space-y-2 min-w-0">
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-bold text-sm text-black">
                       #{order.order_number}

@@ -1137,9 +1137,80 @@ export default function AdminDashboard() {
 
           {/* TAB: ORDER TRACKING */}
           {activeTab === 'orders' && (
-            <div className="bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+            <div className="space-y-4">
+              {/* Mobile Order Cards */}
+              <div className="md:hidden space-y-3">
+                {orders.map((o) => {
+                  const pickup = isPickupOrder(o);
+                  const isCompleted = o.status === 'delivered';
+                  const rowStages = getOrderStages(pickup, o.restaurant_name);
+                  const selectValue =
+                    pickup && o.status === 'out_for_delivery' ? 'ready' : o.status;
+                  return (
+                    <div
+                      key={o.id}
+                      className={`rounded-2xl border p-4 space-y-3 shadow-subtle ${
+                        isCompleted
+                          ? 'bg-emerald-50/40 border-emerald-200'
+                          : 'bg-white border-noir-200'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="inline-flex items-center gap-1.5 font-mono font-bold text-sm text-black">
+                            {isCompleted && (
+                              <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-600 text-white shrink-0">
+                                <Check className="w-2.5 h-2.5 stroke-[3]" />
+                              </span>
+                            )}
+                            <span>{o.order_number}</span>
+                          </div>
+                          <p className="text-xs font-medium text-[#1A1714] mt-0.5 truncate">
+                            {o.customer_name}
+                          </p>
+                          <p className="text-[11px] text-[#5E5850]">
+                            {pickup ? 'Pick up from Restaurant (Pickup)' : o.delivery_address.building_name}
+                          </p>
+                        </div>
+                        <span className="font-mono font-bold text-sm text-black shrink-0">
+                          {formatCurrency(o.total_amount)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-noir-100">
+                        <select
+                          aria-label={`Tracking stage for ${o.order_number}`}
+                          value={selectValue}
+                          onChange={(e) => updateOrderStatus(o.id, e.target.value as OrderStatus)}
+                          className={`flex-1 min-w-[160px] p-2 rounded-xl border text-xs font-mono ${
+                            isCompleted
+                              ? 'border-emerald-500 bg-emerald-50 text-emerald-800 font-semibold'
+                              : 'border-noir-300 bg-white'
+                          }`}
+                        >
+                          {rowStages.map((s) => (
+                            <option key={s.key} value={s.key}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                        <Link
+                          href={`/orders/${o.order_number}`}
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-black text-white text-xs font-semibold hover:bg-noir-800 transition-colors shrink-0"
+                        >
+                          <span>Track</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop / Tablet Table */}
+              <div className="hidden md:block bg-white rounded-3xl border border-noir-200 overflow-hidden shadow-subtle">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
                   <thead className="bg-noir-50 border-b border-noir-200 font-mono text-noir-500 uppercase text-[11px]">
                     <tr>
                       <th className="p-4">Order Ref</th>
@@ -1236,6 +1307,7 @@ export default function AdminDashboard() {
                     })}
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
           )}
@@ -1545,8 +1617,8 @@ export default function AdminDashboard() {
 
       {/* Add / Edit Menu / Combo Modal */}
       {isAddMenuOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-noir-200 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 border border-noir-200 shadow-2xl space-y-4">
             <h3 className="font-bold text-base text-black">
               {editingItemId ? 'Edit Menu Item / Combo' : 'Add Menu Item / Combo'}
             </h3>
@@ -1680,8 +1752,8 @@ export default function AdminDashboard() {
 
       {/* Add / Edit Coupon Modal */}
       {isAddCouponOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-noir-200 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 border border-noir-200 shadow-2xl space-y-4">
             <h3 className="font-bold text-base text-black">
               {editingCouponId ? 'Edit Student Coupon' : 'Issue Student Coupon'}
             </h3>

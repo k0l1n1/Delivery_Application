@@ -15,8 +15,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 sm:gap-10">
           {/* Brand Info */}
           <div className="sm:col-span-2 space-y-3 sm:space-y-4">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-2xl sm:text-3xl font-black tracking-widest text-black dark:text-white">{siteSettings.brandName}</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono text-2xl sm:text-3xl font-black tracking-wider sm:tracking-widest text-black dark:text-white break-words">{siteSettings.brandName}</span>
             </div>
             <p className="text-noir-600 dark:text-noir-400 text-sm max-w-sm leading-relaxed">
               {siteSettings.footerTagline}

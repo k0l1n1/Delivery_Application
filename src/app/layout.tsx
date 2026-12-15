@@ -48,7 +48,7 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen flex flex-col bg-[#FAF8F3] text-[#1A1714] font-sans antialiased transition-colors duration-200 selection:bg-[#F5C443] selection:text-[#1A1714]">
+      <body className="min-h-screen min-h-[100dvh] flex flex-col bg-[#FAF8F3] text-[#1A1714] font-sans antialiased transition-colors duration-200 selection:bg-[#F5C443] selection:text-[#1A1714]">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-full focus:bg-[#1A1714] focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"
