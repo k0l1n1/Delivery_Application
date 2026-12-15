@@ -157,38 +157,40 @@ export default function HomePage() {
   }, [allFoodItems, searchQuery, selectedCategory]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Header & Search Bar */}
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-8">
       {/* Top Warm Header & Search Bar */}
-      <div className="bg-[#F2EFE7] border border-[#E8E2D5] rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#F2EFE7] border border-[#E8E2D5] rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1A1714]">
+          <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[#1A1714]">
             {siteSettings.menuTitle}
           </h1>
-          <p className="text-xs text-[#6B655D] mt-0.5">
+          <p className="text-xs sm:text-sm text-[#5E5850] mt-0.5">
             Fresh millet bowls, wraps &amp; drinks delivered on campus
           </p>
         </div>
 
         {/* Search Bar */}
         <div className="relative group flex items-center bg-white rounded-full border border-[#E8E2D5] p-1.5 shadow-subtle focus-within:border-[#F5C443] transition-all w-full sm:max-w-md">
-          <Search className="ml-3 w-4 h-4 text-noir-400 flex-shrink-0" />
+          <Search className="ml-2.5 sm:ml-3 w-4 h-4 text-noir-500 flex-shrink-0" />
           <input
-            type="text"
+            type="search"
+            aria-label="Search bowls, wraps, drinks"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search bowls, wraps, drinks..."
-            className="flex-1 px-3 py-1.5 bg-transparent focus:outline-none text-sm text-[#1A1714] placeholder:text-noir-400"
+            className="flex-1 min-w-0 px-2.5 sm:px-3 py-1.5 bg-transparent focus:outline-none text-sm text-[#1A1714] placeholder:text-noir-400"
           />
           {searchQuery && (
             <button
+              type="button"
+              aria-label="Clear search"
               onClick={() => setSearchQuery('')}
-              className="mr-1.5 text-noir-400 hover:text-black p-1 rounded-full hover:bg-noir-100 transition-colors"
+              className="mr-1 text-noir-500 hover:text-black p-1.5 rounded-full hover:bg-noir-100 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
           )}
-          <span className="px-4 py-1.5 rounded-full bg-[#F5C443] text-[#1A1714] text-xs font-semibold select-none">
+          <span className="px-3.5 sm:px-4 py-1.5 rounded-full bg-[#F5C443] text-[#1A1714] text-xs font-semibold select-none shrink-0">
             Search
           </span>
         </div>
@@ -216,9 +218,13 @@ export default function HomePage() {
         const tickerLine = tickerItems.join('   •   ');
 
         return (
-          <div className="bg-white border border-[#E8E2D5] rounded-full px-3 py-2 flex items-center gap-3 shadow-2xs overflow-hidden">
-            <span className="shrink-0 px-3 py-1 rounded-full bg-[#F5C443] text-[#1A1714] text-[10px] font-mono font-bold uppercase tracking-wider">
-              Offers &amp; Updates
+          <div
+            role="region"
+            aria-label="Offers and updates"
+            className="bg-white border border-[#E8E2D5] rounded-full px-2.5 sm:px-3 py-2 flex items-center gap-2.5 sm:gap-3 shadow-2xs overflow-hidden"
+          >
+            <span className="shrink-0 px-2.5 sm:px-3 py-1 rounded-full bg-[#F5C443] text-[#1A1714] text-[10px] font-mono font-bold uppercase tracking-wider">
+              Offers
             </span>
             <div className="flex-1 overflow-hidden relative">
               <div className="animate-marquee text-xs font-medium text-[#1A1714] whitespace-nowrap">
@@ -274,7 +280,7 @@ export default function HomePage() {
         </div>
 
         {filteredItems.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 min-[370px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {filteredItems.map(({ item, restaurant }) => (
               <FoodItemCard key={item.id} item={item} restaurant={restaurant} />
             ))}

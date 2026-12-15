@@ -159,10 +159,10 @@ export default function DeliveryDashboard() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-noir-200 pb-3">
+      <div className="flex items-center gap-2 border-b border-noir-200 pb-3 overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveTab('deliveries')}
-          className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+          className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
             activeTab === 'deliveries' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
           }`}
         >
@@ -170,7 +170,7 @@ export default function DeliveryDashboard() {
         </button>
         <button
           onClick={() => setActiveTab('earnings')}
-          className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+          className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
             activeTab === 'earnings' ? 'bg-black text-white' : 'text-noir-600 hover:bg-noir-100'
           }`}
         >
@@ -185,9 +185,9 @@ export default function DeliveryDashboard() {
             availableOrders.map((order) => (
               <div
                 key={order.id}
-                className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-4"
+                className="bg-white rounded-3xl border border-noir-200 p-4 sm:p-6 shadow-subtle space-y-4"
               >
-                <div className="flex items-center justify-between pb-3 border-b border-noir-100">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-noir-100">
                   <div className="flex items-center gap-2">
                     <span className="font-mono font-bold text-sm text-black">#{order.order_number}</span>
                     <span className="text-[10px] font-mono uppercase bg-noir-100 px-2.5 py-0.5 rounded-full border border-noir-300">

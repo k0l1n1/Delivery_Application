@@ -9,14 +9,14 @@ export default function Footer() {
   return (
     <footer
       id="about"
-      className="bg-[#F2EFE7] text-[#1A1714] border-t border-[#E8E2D5] mt-20 transition-colors"
+      className="bg-[#F2EFE7] text-[#1A1714] border-t border-[#E8E2D5] mt-12 sm:mt-20 transition-colors"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 sm:gap-10">
           {/* Brand Info */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="sm:col-span-2 space-y-3 sm:space-y-4">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-3xl font-black tracking-widest text-black dark:text-white">{siteSettings.brandName}</span>
+              <span className="font-mono text-2xl sm:text-3xl font-black tracking-widest text-black dark:text-white">{siteSettings.brandName}</span>
             </div>
             <p className="text-noir-600 dark:text-noir-400 text-sm max-w-sm leading-relaxed">
               {siteSettings.footerTagline}
@@ -98,9 +98,9 @@ export default function Footer() {
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-16 pt-8 border-t border-noir-200 dark:border-noir-900 flex flex-col sm:flex-row items-center justify-between text-xs text-noir-500 dark:text-noir-400">
+        <div className="mt-10 sm:mt-16 pt-6 sm:pt-8 border-t border-[#E8E2D5] flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left text-xs text-noir-500">
           <p>© {new Date().getFullYear()} {siteSettings.brandName}. All rights reserved.</p>
-          <p className="font-mono mt-2 sm:mt-0">Premium Monochrome Food Platform</p>
+          <p className="font-mono">Fresh Campus Delivery Platform</p>
         </div>
       </div>
     </footer>

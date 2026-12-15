@@ -154,8 +154,8 @@ export default function RestaurantDetailPage() {
       </div>
 
       {/* Sticky Menu Navigation Bar */}
-      <div className="sticky top-[108px] z-30 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-noir-200 dark:border-noir-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
+      <div className="sticky top-16 sm:top-20 z-30 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-noir-200 dark:border-noir-800">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1">
             <button
               onClick={() => setActiveMenuTab('all')}
@@ -215,7 +215,7 @@ export default function RestaurantDetailPage() {
         </div>
 
         {displayedItems.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 min-[370px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {displayedItems.map((item) => (
               <FoodItemCard
                 key={item.id}

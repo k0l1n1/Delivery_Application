@@ -61,16 +61,16 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-20 space-y-8">
+    <div className="max-w-md mx-auto px-4 py-10 sm:py-20 space-y-6 sm:space-y-8">
       <div className="text-center space-y-2">
-        <span className="font-mono text-3xl font-black tracking-widest text-black dark:text-white">MILLET CAFE</span>
+        <span className="font-mono text-2xl sm:text-3xl font-black tracking-widest text-black dark:text-white">MILLET CAFE</span>
         <h1 className="text-2xl font-bold tracking-tight text-black dark:text-white">Create Account</h1>
         <p className="text-xs text-noir-500 dark:text-noir-400 font-mono">
           Register with your email address or mobile number
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3.5 bg-white p-6 rounded-3xl border border-[#E8E2D5] shadow-subtle">
+      <form onSubmit={handleSubmit} className="space-y-3.5 bg-white p-5 sm:p-6 rounded-3xl border border-[#E8E2D5] shadow-subtle">
         <input
           type="text"
           required

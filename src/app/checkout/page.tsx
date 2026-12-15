@@ -381,21 +381,21 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
       <div>
         <span className="text-xs font-mono uppercase tracking-widest text-noir-500">Order Checkout</span>
-        <h1 className="text-3xl font-extrabold tracking-tight text-black mt-1">
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-black mt-1">
           {fulfillmentType === 'pickup' ? 'Confirm Pickup' : 'Confirm Delivery'}
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
         {/* Left Form: Delivery Address & Recipient */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-5 sm:space-y-6">
           {/* Step 1: Address Selection */}
           <div
             ref={addressSectionRef}
-            className={`bg-white rounded-3xl border p-6 shadow-subtle space-y-4 transition-colors ${fieldErrors.address ? '!border-red-500' : 'border-noir-200'
+            className={`bg-white rounded-3xl border p-4 sm:p-6 shadow-subtle space-y-4 transition-colors ${fieldErrors.address ? '!border-red-500' : 'border-noir-200'
               }`}
           >
             <div className="flex items-center justify-between gap-3">
@@ -417,7 +417,7 @@ export default function CheckoutPage() {
             </div>
 
             {/* Two Fulfillment Options: Delivery vs Pick up from Restaurant */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 min-[370px]:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -513,7 +513,7 @@ export default function CheckoutPage() {
           {/* Step 2: Student Roll No & Instructions */}
           <div
             ref={recipientSectionRef}
-            className={`bg-white rounded-3xl border p-6 shadow-subtle space-y-4 transition-colors ${fieldErrors.name || fieldErrors.phone ? '!border-red-500' : 'border-noir-200'
+            className={`bg-white rounded-3xl border p-4 sm:p-6 shadow-subtle space-y-4 transition-colors ${fieldErrors.name || fieldErrors.phone ? '!border-red-500' : 'border-noir-200'
               }`}
           >
             <div className="flex items-center gap-2">
@@ -654,7 +654,7 @@ export default function CheckoutPage() {
 
         {/* Right: Order Summary Breakdown */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-4">
+          <div className="bg-white rounded-3xl border border-noir-200 p-4 sm:p-6 shadow-subtle space-y-4">
             <h3 className="font-bold text-sm text-black">Meal Summary</h3>
 
             <div className="divide-y divide-noir-100 max-h-56 overflow-y-auto pr-1">

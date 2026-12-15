@@ -97,7 +97,7 @@ export default function FoodItemCard({
 
   return (
     <>
-      <div className="bg-white dark:bg-[#121215] rounded-2xl border border-noir-200/80 dark:border-noir-800 p-3 flex flex-col justify-between gap-2.5 hover:border-black dark:hover:border-noir-600 transition-all shadow-subtle dark:shadow-none hover:shadow-premium group">
+      <div className="bg-white dark:bg-[#121215] rounded-2xl border border-noir-200/80 dark:border-noir-800 p-2.5 sm:p-3 flex flex-col justify-between gap-2.5 hover:border-black dark:hover:border-noir-600 transition-all shadow-subtle dark:shadow-none hover:shadow-premium group">
         {/* Top Media & Badges */}
         <div className="relative w-full h-32 sm:h-36 rounded-xl overflow-hidden bg-noir-100 dark:bg-noir-900">
           <Image
@@ -131,7 +131,7 @@ export default function FoodItemCard({
             type="button"
             onClick={toggleLiked}
             aria-label={liked ? 'Remove from favorites' : 'Save to favorites'}
-            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 dark:bg-black/65 backdrop-blur-sm flex items-center justify-center shadow-sm hover:scale-105 transition-transform"
+            className="absolute top-2 right-2 w-9 h-9 rounded-full bg-white/95 dark:bg-black/65 backdrop-blur-sm flex items-center justify-center shadow-sm hover:scale-105 transition-transform"
           >
             <Heart
               className={`w-4 h-4 transition-colors ${liked
@@ -151,23 +151,23 @@ export default function FoodItemCard({
 
         {/* Middle Info */}
         <div className="space-y-1 px-0.5">
-          <div className="flex items-center justify-between gap-1.5">
-            <h4 className="font-bold text-sm text-black dark:text-white line-clamp-1">
+          <div className="flex items-start justify-between gap-1.5">
+            <h4 className="font-bold text-[13px] sm:text-sm text-black dark:text-white leading-snug line-clamp-2 min-h-[2.25rem] sm:min-h-0">
               {item.name}
             </h4>
             <span
               title={item.is_veg ? 'Veg' : 'Non-Veg'}
-              className={`w-3.5 h-3.5 shrink-0 border ${item.is_veg ? 'border-emerald-500' : 'border-rose-500'
+              className={`w-3.5 h-3.5 mt-0.5 shrink-0 border ${item.is_veg ? 'border-emerald-600' : 'border-rose-600'
                 } flex items-center justify-center p-0.5 rounded-sm`}
             >
               <span
-                className={`w-1.5 h-1.5 rounded-full ${item.is_veg ? 'bg-emerald-500' : 'bg-rose-500'
+                className={`w-1.5 h-1.5 rounded-full ${item.is_veg ? 'bg-emerald-600' : 'bg-rose-600'
                   }`}
               />
             </span>
           </div>
 
-          <p className="text-[11px] text-noir-500 dark:text-noir-400 line-clamp-2 leading-snug min-h-[1.9rem]">
+          <p className="text-xs sm:text-[11px] text-noir-600 dark:text-noir-400 line-clamp-2 leading-relaxed min-h-[2.25rem] sm:min-h-[1.9rem]">
             {item.description}
           </p>
 
@@ -208,11 +208,11 @@ export default function FoodItemCard({
               disabled={atMaxStock}
               title={atMaxStock ? 'Max available stock in bag' : `Add ${item.name} to cart`}
               aria-label={`Add ${item.name} to cart`}
-              className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-all ${atMaxStock
+              className={`w-9 h-9 rounded-full flex items-center justify-center shadow-sm transition-all ${atMaxStock
                 ? 'bg-noir-200 text-noir-400 cursor-not-allowed'
                 : justAdded
                   ? 'bg-emerald-600 text-white scale-105'
-                  : 'bg-[#F5C443] hover:bg-[#eab32e] text-black hover:scale-105 active:scale-95'
+                  : 'bg-[#F5C443] hover:bg-[#eab32e] text-[#1A1714] hover:scale-105 active:scale-95'
                 }`}
             >
               {justAdded ? (

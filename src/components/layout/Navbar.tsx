@@ -14,6 +14,8 @@ import {
   LogOut,
   Settings,
   Package,
+  Menu,
+  X,
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -21,6 +23,7 @@ export default function Navbar() {
   const { user, logout } = useAuth();
   const { siteSettings } = useMenu();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -30,7 +33,10 @@ export default function Navbar() {
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setUserDropdownOpen(false);
+      if (e.key === 'Escape') {
+        setUserDropdownOpen(false);
+        setMobileMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutsideClick);
     document.addEventListener('keydown', handleEsc);
@@ -42,54 +48,67 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0A0A0A]/95 backdrop-blur-md border-b border-[#E8E2D5] dark:border-noir-800 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-3 items-center h-20">
-          {/* Left: Minimal Navigation Links (Menu, Location, About) */}
-          <nav className="flex items-center gap-5 sm:gap-7">
-            <Link
-              href="/"
-              className="text-xs sm:text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center h-16 sm:h-20 gap-2">
+          {/* Left: Mobile Menu Toggle + Desktop Navigation Links */}
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
+              className="md:hidden inline-flex items-center justify-center w-10 h-10 -ml-1.5 rounded-full text-[#1A1714] hover:bg-[#F2EFE7] transition-colors"
             >
-              Menu
-            </Link>
-            <a
-              href="#location"
-              onClick={(e) => {
-                const el = document.getElementById('location');
-                if (el) {
-                  e.preventDefault();
-                  el.scrollIntoView({ behavior: 'smooth' });
-                }
-              }}
-              className="text-xs sm:text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
-            >
-              Location
-            </a>
-            <Link
-              href="/#about"
-              className="text-xs sm:text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
-            >
-              About
-            </Link>
-          </nav>
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+
+            <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7">
+              <Link
+                href="/"
+                className="text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
+              >
+                Menu
+              </Link>
+              <a
+                href="#location"
+                onClick={(e) => {
+                  const el = document.getElementById('location');
+                  if (el) {
+                    e.preventDefault();
+                    el.scrollIntoView({ behavior: 'smooth' });
+                  }
+                }}
+                className="text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
+              >
+                Location
+              </a>
+              <Link
+                href="/#about"
+                className="text-sm font-medium text-noir-700 dark:text-noir-300 hover:text-black dark:hover:text-white transition-colors"
+              >
+                About
+              </Link>
+            </nav>
+          </div>
 
           {/* Center: Brand Wordmark */}
-          <div className="flex justify-center">
-            <Link href="/" className="flex items-center gap-2 group flex-shrink-0">
-              <span className="font-mono text-lg sm:text-2xl font-black tracking-widest text-black dark:text-white transition-colors whitespace-nowrap">
+          <div className="flex justify-center min-w-0">
+            <Link href="/" className="flex items-center gap-2 group min-w-0">
+              <span className="font-mono text-base sm:text-xl md:text-2xl font-black tracking-wider sm:tracking-widest text-black dark:text-white transition-colors truncate max-w-[170px] sm:max-w-none">
                 {siteSettings.brandName}
               </span>
             </Link>
           </div>
 
           {/* Right: Cart & Account */}
-          <div className="flex items-center justify-end gap-2.5 sm:gap-3.5">
+          <div className="flex items-center justify-end gap-2 sm:gap-3.5">
             {/* Cart Option (hidden for admin) */}
             {user?.role !== 'admin' && (
               <Link
                 href="/cart"
-                className="relative p-2.5 rounded-full border border-noir-200 dark:border-noir-800 bg-white dark:bg-noir-900 hover:bg-noir-50 dark:hover:bg-noir-800 transition-colors flex items-center justify-center text-black dark:text-white"
-                aria-label="View Food Cart"
+                className="relative min-w-[40px] min-h-[40px] p-2.5 rounded-full border border-noir-200 dark:border-noir-800 bg-white dark:bg-noir-900 hover:bg-noir-50 dark:hover:bg-noir-800 transition-colors flex items-center justify-center text-black dark:text-white"
+                aria-label={`View Food Cart (${itemCount} items)`}
               >
                 <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" />
                 {itemCount > 0 && (
@@ -104,16 +123,19 @@ export default function Navbar() {
             {user ? (
               <div className="relative" ref={dropdownRef}>
                 <button
+                  type="button"
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-2 p-1.5 pl-2.5 rounded-full border border-noir-200 dark:border-noir-800 bg-noir-50 dark:bg-noir-900 hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors"
+                  aria-label="Account menu"
+                  aria-expanded={userDropdownOpen}
+                  className="flex items-center gap-1.5 sm:gap-2 min-h-[40px] p-1 sm:p-1.5 sm:pl-2.5 rounded-full border border-noir-200 dark:border-noir-800 bg-noir-50 dark:bg-noir-900 hover:bg-noir-100 dark:hover:bg-noir-800 transition-colors"
                 >
                   <span className="text-xs font-medium text-black dark:text-white hidden sm:inline">
                     {user.full_name.split(' ')[0]}
                   </span>
-                  <div className="w-7 h-7 rounded-full bg-black text-white dark:bg-white dark:text-black flex items-center justify-center text-xs font-bold font-mono">
+                  <div className="w-7 h-7 rounded-full bg-[#1A1714] text-white flex items-center justify-center text-xs font-bold font-mono">
                     {user.full_name.charAt(0)}
                   </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-noir-500" />
+                  <ChevronDown className="w-3.5 h-3.5 text-noir-500 mr-0.5 hidden sm:block" />
                 </button>
 
                 {userDropdownOpen && (
@@ -203,7 +225,7 @@ export default function Navbar() {
             ) : (
               <Link
                 href="/auth/login"
-                className="px-4 py-2 text-xs font-semibold text-black dark:text-white hover:bg-noir-100 dark:hover:bg-noir-900 border border-noir-300 dark:border-noir-700 rounded-full transition-colors"
+                className="px-3.5 sm:px-4 min-h-[40px] inline-flex items-center text-xs font-semibold text-[#1A1714] bg-[#F5C443] hover:bg-[#EAB32E] rounded-full transition-colors whitespace-nowrap"
               >
                 Sign In
               </Link>
@@ -211,6 +233,44 @@ export default function Navbar() {
           </div>
         </div>
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <nav
+          id="mobile-nav-drawer"
+          aria-label="Mobile navigation"
+          className="md:hidden border-t border-[#E8E2D5] bg-[#FAF8F3] px-4 py-3 space-y-1 animate-in fade-in duration-150"
+        >
+          <Link
+            href="/"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-semibold text-[#1A1714] hover:bg-white transition-colors"
+          >
+            Menu
+          </Link>
+          <a
+            href="#location"
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              const el = document.getElementById('location');
+              if (el) {
+                e.preventDefault();
+                el.scrollIntoView({ behavior: 'smooth' });
+              }
+            }}
+            className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-semibold text-[#1A1714] hover:bg-white transition-colors"
+          >
+            Location
+          </a>
+          <Link
+            href="/#about"
+            onClick={() => setMobileMenuOpen(false)}
+            className="flex items-center min-h-[44px] px-3 rounded-xl text-sm font-semibold text-[#1A1714] hover:bg-white transition-colors"
+          >
+            About
+          </Link>
+        </nav>
+      )}
     </header>
   );
 }

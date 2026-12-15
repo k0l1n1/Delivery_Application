@@ -158,9 +158,9 @@ export default function RestaurantOwnerDashboard() {
   ).length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-noir-200 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-noir-200 pb-5 sm:pb-6">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Store className="w-5 h-5 text-black" />
@@ -186,10 +186,10 @@ export default function RestaurantOwnerDashboard() {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1 w-full sm:w-auto">
           <button
             onClick={() => setActiveTab('orders')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
               activeTab === 'orders' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
             }`}
           >
@@ -197,7 +197,7 @@ export default function RestaurantOwnerDashboard() {
           </button>
           <button
             onClick={() => setActiveTab('menu')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
               activeTab === 'menu' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
             }`}
           >
@@ -205,7 +205,7 @@ export default function RestaurantOwnerDashboard() {
           </button>
           <button
             onClick={() => setActiveTab('analytics')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
               activeTab === 'analytics' ? 'bg-black text-white' : 'bg-noir-100 text-noir-700 hover:bg-noir-200'
             }`}
           >

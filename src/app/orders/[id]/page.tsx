@@ -100,9 +100,9 @@ export default function OrderTrackingPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
       {/* Top Banner & Simulation Control */}
-      <div className="bg-[#F2EFE7] border border-[#E8E2D5] rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#F2EFE7] border border-[#E8E2D5] rounded-3xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs uppercase tracking-widest text-noir-500">
@@ -110,7 +110,7 @@ export default function OrderTrackingPage() {
             </span>
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-black mt-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-black mt-1">
             Order #{order.order_number}
           </h1>
           <p className="text-xs text-noir-500 font-mono mt-0.5">
@@ -162,8 +162,8 @@ export default function OrderTrackingPage() {
         {/* Left Column: Real-time Stages & Campus Map */}
         <div className="lg:col-span-7 space-y-6">
           {/* Status Tracker */}
-          <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-6">
-            <div className="flex items-center justify-between">
+          <div className="bg-white rounded-3xl border border-noir-200 p-4 sm:p-6 shadow-subtle space-y-5 sm:space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-mono uppercase text-noir-400">Order Stage</p>
                 <h3 className="text-lg font-bold text-black capitalize">

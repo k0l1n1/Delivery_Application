@@ -410,10 +410,10 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-[calc(100vh-5rem)] bg-[#FAF8F3] flex transition-colors">
-      {/* Left Sidebar (Collapsible Rail) */}
+      {/* Left Sidebar (Desktop Collapsible Rail) */}
       <aside
         className={`${sidebarOpen ? 'w-56 p-4' : 'w-16 p-2.5 items-center'
-          } shrink-0 bg-[#1A1714] text-white flex flex-col border-r border-[#2E2923] transition-all duration-200`}
+          } hidden md:flex shrink-0 bg-[#1A1714] text-white flex-col border-r border-[#2E2923] transition-all duration-200`}
       >
         {/* Vertical Nav */}
         <nav className="space-y-1 w-full">
@@ -451,13 +451,13 @@ export default function AdminDashboard() {
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Minimal Top Utility Bar */}
-        <header className="h-12 px-6 bg-white border-b border-[#E8E2D5] flex items-center justify-between gap-4">
+        <header className="h-12 px-4 sm:px-6 bg-white border-b border-[#E8E2D5] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen((prev) => !prev)}
               aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
               title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-              className="p-1.5 rounded-lg text-[#6B655D] hover:text-[#1A1714] hover:bg-[#F2EFE7] transition-colors"
+              className="hidden md:inline-flex p-1.5 rounded-lg text-[#6B655D] hover:text-[#1A1714] hover:bg-[#F2EFE7] transition-colors"
             >
               {sidebarOpen ? (
                 <PanelLeftClose className="w-4 h-4" />
@@ -471,8 +471,39 @@ export default function AdminDashboard() {
           </div>
         </header>
 
+        {/* Mobile Tab Switcher */}
+        <nav
+          aria-label="Admin sections"
+          className="md:hidden flex items-center gap-2 overflow-x-auto scrollbar-none px-4 py-2.5 bg-white border-b border-[#E8E2D5]"
+        >
+          {navItems.map((nav) => {
+            const isActive = activeTab === nav.id;
+            return (
+              <button
+                key={nav.id}
+                onClick={() => setActiveTab(nav.id)}
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors ${isActive
+                    ? 'bg-[#F5C443] text-[#1A1714]'
+                    : 'bg-[#F2EFE7] text-[#5E5850] hover:bg-[#E8E2D5]'
+                  }`}
+              >
+                {nav.icon}
+                <span>{nav.label}</span>
+                {typeof nav.count === 'number' && (
+                  <span
+                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full ${isActive ? 'bg-black/15 text-[#1A1714]' : 'bg-white text-[#1A1714]'
+                      }`}
+                  >
+                    {nav.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
         {/* Dashboard Body */}
-        <div className="p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
           {/* OVERVIEW TAB */}
           {activeTab === 'overview' && (
             <div className="space-y-6">

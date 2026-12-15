@@ -1,4 +1,5 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/lib/store/theme-context';
 import { AuthProvider } from '@/lib/store/auth-context';
@@ -7,6 +8,26 @@ import { OrderProvider } from '@/lib/store/order-store';
 import { MenuProvider } from '@/lib/store/menu-store';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-mono',
+  display: 'swap',
+});
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   title: 'MILLET CAFE – Organic & Wholesome Food Delivery',
@@ -21,15 +42,27 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="min-h-screen flex flex-col bg-[#FAF8F3] text-[#1A1714] transition-colors duration-200 selection:bg-[#F5C443] selection:text-[#1A1714]">
+    <html
+      lang="en"
+      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-screen flex flex-col bg-[#FAF8F3] text-[#1A1714] font-sans antialiased transition-colors duration-200 selection:bg-[#F5C443] selection:text-[#1A1714]">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:rounded-full focus:bg-[#1A1714] focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <ThemeProvider>
           <AuthProvider>
             <MenuProvider>
               <CartProvider>
                 <OrderProvider>
                   <Navbar />
-                  <main className="flex-1 w-full">{children}</main>
+                  <main id="main-content" className="flex-1 w-full overflow-x-clip">
+                    {children}
+                  </main>
                   <Footer />
                 </OrderProvider>
               </CartProvider>
