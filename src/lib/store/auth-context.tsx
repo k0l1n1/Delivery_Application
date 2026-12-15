@@ -88,6 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   parsedUser.full_name ||
                   json.profile.email?.split('@')[0] ||
                   'Customer',
+                avatar_url: json.profile.avatar_url ?? parsedUser.avatar_url,
                 role: json.profile.role,
               };
               setUser(verifiedUser);

@@ -24,7 +24,12 @@ export default function Navbar() {
   const { siteSettings } = useMenu();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatar_url]);
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -134,9 +139,19 @@ export default function Navbar() {
                   <span className="text-xs font-medium text-black dark:text-white hidden sm:inline">
                     {safeName.split(' ')[0]}
                   </span>
-                  <div className="w-7 h-7 rounded-full bg-[#1A1714] text-white flex items-center justify-center text-xs font-bold font-mono">
-                    {safeName.charAt(0).toUpperCase()}
-                  </div>
+                  {user.avatar_url && !avatarFailed ? (
+                    <img
+                      src={user.avatar_url}
+                      alt={safeName}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
+                      className="w-7 h-7 rounded-full object-cover border border-[#E8E2D5]"
+                    />
+                  ) : (
+                    <div className="w-7 h-7 rounded-full bg-[#1A1714] text-white flex items-center justify-center text-xs font-bold font-mono">
+                      {safeName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <ChevronDown className="w-3.5 h-3.5 text-noir-500 mr-0.5 hidden sm:block" />
                 </button>
 

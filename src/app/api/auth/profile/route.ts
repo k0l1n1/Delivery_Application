@@ -33,6 +33,16 @@ export async function GET(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ authenticated: false, profile: null });
   }
+  let avatarUrl = session.avatar_url;
+  const supabase = getAdminClient();
+  if (!avatarUrl && supabase && /^[0-9a-f-]{36}$/i.test(session.id)) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('avatar_url')
+      .eq('id', session.id)
+      .maybeSingle();
+    if (data?.avatar_url) avatarUrl = data.avatar_url;
+  }
   return NextResponse.json({
     authenticated: true,
     profile: {
@@ -40,6 +50,7 @@ export async function GET(req: NextRequest) {
       email: session.email,
       full_name: session.full_name,
       role: session.role,
+      avatar_url: avatarUrl,
     },
   });
 }
@@ -135,6 +146,7 @@ export async function POST(req: NextRequest) {
           email: data.email,
           full_name: data.full_name,
           role: data.role,
+          avatar_url: data.avatar_url || undefined,
         },
         req
       );
@@ -159,6 +171,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Could not verify Google account.' }, { status: 401 });
       }
 
+      const googleAvatar =
+        authUser.user_metadata?.avatar_url ||
+        authUser.user_metadata?.picture ||
+        undefined;
+
       const { data: existingProfile } = await supabase
         .from('profiles')
         .select('*')
@@ -166,7 +183,19 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
 
       if (existingProfile) {
-        const res = NextResponse.json({ profile: existingProfile });
+        let resolvedAvatar = existingProfile.avatar_url || googleAvatar;
+        if (googleAvatar && existingProfile.avatar_url !== googleAvatar) {
+          await supabase
+            .from('profiles')
+            .update({ avatar_url: googleAvatar })
+            .eq('id', existingProfile.id);
+          resolvedAvatar = googleAvatar;
+        }
+        const profileWithAvatar = {
+          ...existingProfile,
+          avatar_url: resolvedAvatar,
+        };
+        const res = NextResponse.json({ profile: profileWithAvatar });
         return attachSessionCookie(
           res,
           {
@@ -174,6 +203,7 @@ export async function POST(req: NextRequest) {
             email: existingProfile.email,
             full_name: existingProfile.full_name,
             role: existingProfile.role,
+            avatar_url: resolvedAvatar,
           },
           req
         );
@@ -191,6 +221,7 @@ export async function POST(req: NextRequest) {
           email: authUser.email,
           phone: authUser.phone || null,
           full_name: fullName,
+          avatar_url: googleAvatar || null,
           role: 'customer',
         })
         .select()
@@ -207,6 +238,7 @@ export async function POST(req: NextRequest) {
           email: createdProfile.email,
           full_name: createdProfile.full_name,
           role: createdProfile.role,
+          avatar_url: createdProfile.avatar_url || undefined,
         },
         req
       );
@@ -301,6 +333,7 @@ export async function POST(req: NextRequest) {
           email: data.email,
           full_name: data.full_name,
           role: data.role,
+          avatar_url: data.avatar_url || undefined,
         },
         req
       );

@@ -10,6 +10,7 @@ export interface SessionUser {
   email: string;
   full_name: string;
   role: UserRole;
+  avatar_url?: string;
   exp: number;
 }
 

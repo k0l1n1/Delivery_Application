@@ -82,6 +82,11 @@ export default function ProfilePage() {
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [newBuilding, setNewBuilding] = useState(deliveryLocations[0] || '');
   const [favoriteItemIds, setFavoriteItemIds] = useState<string[]>([]);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatar_url]);
 
   useEffect(() => {
     if (!user?.id) {
@@ -184,9 +189,19 @@ export default function ProfilePage() {
       {/* Header Info */}
       <div className="bg-white rounded-3xl border border-noir-200 p-5 sm:p-8 shadow-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-5 sm:gap-6">
         <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-          <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-full bg-[#F5C443] text-[#1A1714] font-mono text-lg sm:text-xl font-bold flex items-center justify-center">
-            {(user.full_name || user.email || 'U').charAt(0).toUpperCase()}
-          </div>
+          {user.avatar_url && !avatarFailed ? (
+            <img
+              src={user.avatar_url}
+              alt={user.full_name || 'Profile'}
+              referrerPolicy="no-referrer"
+              onError={() => setAvatarFailed(true)}
+              className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-full object-cover border-2 border-[#F5C443]"
+            />
+          ) : (
+            <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-full bg-[#F5C443] text-[#1A1714] font-mono text-lg sm:text-xl font-bold flex items-center justify-center">
+              {(user.full_name || user.email || 'U').charAt(0).toUpperCase()}
+            </div>
+          )}
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-extrabold text-black truncate">
