@@ -45,6 +45,7 @@ import {
   TrendingUp,
   IndianRupee,
   ShoppingBag,
+  Phone,
 } from 'lucide-react';
 
 type AdminTab = 'overview' | 'menu' | 'canteens' | 'locations' | 'coupons' | 'orders' | 'storefront';
@@ -193,6 +194,8 @@ export default function AdminDashboard() {
   const [menuTitle, setMenuTitle] = useState(siteSettings.menuTitle);
   const [footerTagline, setFooterTagline] = useState(siteSettings.footerTagline);
   const [operatingHours, setOperatingHours] = useState(siteSettings.operatingHours);
+  const [courierPhone, setCourierPhone] = useState(siteSettings.courierPhone || '9447258432');
+  const [courierPhoneSaved, setCourierPhoneSaved] = useState(false);
   const [storefrontSaved, setStorefrontSaved] = useState(false);
 
   useEffect(() => {
@@ -211,6 +214,7 @@ export default function AdminDashboard() {
     setMenuTitle(siteSettings.menuTitle);
     setFooterTagline(siteSettings.footerTagline);
     setOperatingHours(siteSettings.operatingHours);
+    setCourierPhone(siteSettings.courierPhone || '9447258432');
   }, [siteSettings]);
 
   const totalRevenue = orders.reduce((acc, o) => acc + o.total_amount, 0);
@@ -364,9 +368,19 @@ export default function AdminDashboard() {
       menuTitle: menuTitle.trim() || 'Food Menu',
       footerTagline: footerTagline.trim(),
       operatingHours: operatingHours.trim(),
+      courierPhone: courierPhone.trim() || '9447258432',
     });
     setStorefrontSaved(true);
     setTimeout(() => setStorefrontSaved(false), 2000);
+  };
+
+  const handleSaveCourierPhone = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = courierPhone.trim() || '9447258432';
+    setCourierPhone(cleaned);
+    updateSiteSettings({ courierPhone: cleaned });
+    setCourierPhoneSaved(true);
+    setTimeout(() => setCourierPhoneSaved(false), 2000);
   };
 
   useEffect(() => {
@@ -1138,6 +1152,46 @@ export default function AdminDashboard() {
           {/* TAB: ORDER TRACKING */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
+              {/* Courier / Delivery Person Contact Bar */}
+              <form
+                onSubmit={handleSaveCourierPhone}
+                className="bg-white rounded-2xl border border-[#E8E2D5] p-4 shadow-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#FAF8F3] border border-[#E8E2D5] flex items-center justify-center shrink-0 text-[#1A1714]">
+                    <Phone className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#1A1714]">Delivery Person Contact Number</p>
+                    <p className="text-[11px] text-[#5E5850]">
+                      Shown to customers on their live delivery tracking page
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <input
+                    type="tel"
+                    required
+                    aria-label="Delivery person contact number"
+                    value={courierPhone}
+                    onChange={(e) => setCourierPhone(e.target.value)}
+                    placeholder="e.g. 9447258432"
+                    className="px-3 py-2 rounded-xl border border-[#E8E2D5] bg-[#FAF8F3] focus:bg-white text-xs font-mono text-[#1A1714] w-40"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-full bg-[#F5C443] text-[#1A1714] hover:bg-[#EAB32E] text-xs font-semibold transition-colors whitespace-nowrap"
+                  >
+                    Save Number
+                  </button>
+                  {courierPhoneSaved && (
+                    <span className="text-xs font-mono text-emerald-600 flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" /> Saved
+                    </span>
+                  )}
+                </div>
+              </form>
+
               {/* Mobile Order Cards */}
               <div className="md:hidden space-y-3">
                 {orders.map((o) => {
@@ -1468,14 +1522,29 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="text-xs font-mono uppercase text-noir-500">Operating Hours Notice</label>
-                    <input
-                      type="text"
-                      value={operatingHours}
-                      onChange={(e) => setOperatingHours(e.target.value)}
-                      className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-mono uppercase text-noir-500">Operating Hours Notice</label>
+                      <input
+                        type="text"
+                        value={operatingHours}
+                        onChange={(e) => setOperatingHours(e.target.value)}
+                        className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-mono uppercase text-noir-500">
+                        Delivery Person Contact Number
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={courierPhone}
+                        onChange={(e) => setCourierPhone(e.target.value)}
+                        placeholder="9447258432"
+                        className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
+                      />
+                    </div>
                   </div>
 
                   <div>

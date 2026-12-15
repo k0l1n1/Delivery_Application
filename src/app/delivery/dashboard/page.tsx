@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
+import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency, formatDate, isPickupOrder, updateUrlParams } from '@/lib/utils';
 import {
   readSessionState,
@@ -15,12 +16,15 @@ import {
   CheckCircle,
   Package,
   Loader2,
+  Phone,
 } from 'lucide-react';
 
 export default function DeliveryDashboard() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
   const { orders, updateOrderStatus } = useOrders();
+  const { siteSettings } = useMenu();
+  const courierPhone = siteSettings.courierPhone || '9447258432';
 
   const [isAvailable, setIsAvailableState] = useState(true);
   const [activeTab, setActiveTabState] = useState<'deliveries' | 'earnings'>('deliveries');
@@ -113,8 +117,13 @@ export default function DeliveryDashboard() {
                 Courier On-Duty
               </span>
             </div>
-            <p className="text-xs text-noir-500 font-mono">
-              Campus Delivery Operations
+            <p className="text-xs text-noir-500 font-mono flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>Campus Delivery Operations</span>
+              <span>•</span>
+              <span className="inline-flex items-center gap-1 text-[#1A1714] font-semibold">
+                <Phone className="w-3 h-3" />
+                <span>{courierPhone}</span>
+              </span>
             </p>
           </div>
         </div>

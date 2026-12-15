@@ -12,6 +12,7 @@ export interface SiteSettings {
   operatingHours: string;
   announcementText: string;
   announcementMessages?: string[];
+  courierPhone?: string;
   deliveryLocations: string[];
   locationFees: Record<string, number>; // Fee in paise per location name
 }
@@ -27,6 +28,7 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   announcementMessages: [
     'Fresh organic millet bowls, stone-ground wraps & cold-pressed drinks prepared to order!',
   ],
+  courierPhone: '9447258432',
   deliveryLocations: DELIVERY_LOCATIONS,
   locationFees: {},
 };
@@ -102,6 +104,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         const merged = {
           ...DEFAULT_SITE_SETTINGS,
           ...settingsRes.settings,
+          courierPhone: settingsRes.settings.courierPhone || DEFAULT_SITE_SETTINGS.courierPhone,
           locationFees: settingsRes.settings.locationFees || {},
         };
         setSiteSettings(merged);
@@ -181,7 +184,11 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       if (savedSettings) {
         const parsedSettings = JSON.parse(savedSettings);
         if (parsedSettings && typeof parsedSettings === 'object') {
-          setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...parsedSettings });
+          setSiteSettings({
+            ...DEFAULT_SITE_SETTINGS,
+            ...parsedSettings,
+            courierPhone: parsedSettings.courierPhone || DEFAULT_SITE_SETTINGS.courierPhone,
+          });
         }
       }
     } catch {
@@ -201,7 +208,11 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         } else if (e.key === SETTINGS_STORAGE_KEY && e.newValue) {
           const parsed = JSON.parse(e.newValue);
           if (parsed && typeof parsed === 'object') {
-            setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...parsed });
+            setSiteSettings({
+              ...DEFAULT_SITE_SETTINGS,
+              ...parsed,
+              courierPhone: parsed.courierPhone || DEFAULT_SITE_SETTINGS.courierPhone,
+            });
           }
         }
       } catch {

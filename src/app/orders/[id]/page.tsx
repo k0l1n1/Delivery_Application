@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useOrders } from '@/lib/store/order-store';
 import { useAuth } from '@/lib/store/auth-context';
+import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency, formatDate, getOrderStages, isPickupOrder } from '@/lib/utils';
 import { usePreserveScroll } from '@/lib/hooks/use-preserve-scroll';
 import { OrderStatus } from '@/types/database';
@@ -27,6 +28,8 @@ export default function OrderTrackingPage() {
   const orderId = params?.id as string;
   const { getOrderById, updateOrderStatus, isLoaded: ordersLoaded } = useOrders();
   const { user, role, isLoading: authLoading } = useAuth();
+  const { siteSettings } = useMenu();
+  const courierPhone = siteSettings.courierPhone || '9447258432';
 
   const [order, setOrder] = useState(() => getOrderById(orderId));
 
@@ -405,6 +408,26 @@ export default function OrderTrackingPage() {
                       : currentStage?.desc}
                   </p>
                 </div>
+              </div>
+
+              {/* Delivery Person Contact */}
+              <div className="p-3.5 rounded-2xl bg-white border border-[#E8E2D5] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-[#FAF8F3] border border-[#E8E2D5] flex items-center justify-center shrink-0 text-[#1A1714]">
+                    <Phone className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-[#5E5850]">Delivery Person Contact</p>
+                    <p className="text-sm font-mono font-bold text-[#1A1714]">{courierPhone}</p>
+                  </div>
+                </div>
+                <a
+                  href={`tel:${courierPhone.replace(/\s+/g, '')}`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F5C443] hover:bg-[#EAB32E] text-[#1A1714] text-xs font-semibold transition-colors shrink-0"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span>Call Courier</span>
+                </a>
               </div>
             </div>
           )}
