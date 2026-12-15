@@ -7,7 +7,6 @@ import { OrderProvider } from '@/lib/store/order-store';
 import { MenuProvider } from '@/lib/store/menu-store';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
-import Script from 'next/script';
 
 export const metadata: Metadata = {
   title: 'MILLET CAFE – Organic & Wholesome Food Delivery',
@@ -23,9 +22,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
-      </head>
       <body className="min-h-screen flex flex-col bg-[#FAF8F3] text-[#1A1714] transition-colors duration-200 selection:bg-[#F5C443] selection:text-[#1A1714]">
         <ThemeProvider>
           <AuthProvider>

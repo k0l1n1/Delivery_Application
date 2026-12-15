@@ -13,9 +13,7 @@ import {
   usePreserveScroll,
   writeSessionState,
 } from '@/lib/hooks/use-preserve-scroll';
-import { PaymentMethod } from '@/types/database';
 import {
-  CreditCard,
   Check,
   Plus,
   Loader2,
@@ -24,12 +22,6 @@ import {
   AlertCircle,
   X,
 } from 'lucide-react';
-
-declare global {
-  interface Window {
-    Razorpay: any;
-  }
-}
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -93,7 +85,6 @@ export default function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     addresses[0]?.id || ''
   );
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('razorpay');
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
   const [studentRoll, setStudentRoll] = useState(user?.roll_number || '');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -318,113 +309,14 @@ export default function CheckoutPage() {
     setIsProcessing(true);
 
     try {
-      // Razorpay Payment Flow
-      const createRes = await fetch('/api/payments/razorpay/create-order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          amount: effectiveTotalAmount,
-          currency: 'INR',
-          receipt: `rcpt_${Date.now()}`,
-        }),
-      });
-
-      const orderData = await createRes.json();
-      if (!createRes.ok) {
-        throw new Error(orderData.error || 'Failed to initiate payment gateway');
-      }
-
-      const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-      const hasRealKey =
-        razorpayKey && !razorpayKey.includes('sample') && typeof window.Razorpay !== 'undefined';
-
-      if (hasRealKey) {
-        const options = {
-          key: razorpayKey,
-          amount: orderData.amount,
-          currency: orderData.currency,
-          name: 'MILLET CAFE Food Delivery',
-          description: `Order from ${restaurantName}`,
-          order_id: orderData.id,
-          handler: async (response: any) => {
-            try {
-              const verifyRes = await fetch('/api/payments/razorpay/verify', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  razorpay_order_id: response.razorpay_order_id,
-                  razorpay_payment_id: response.razorpay_payment_id,
-                  razorpay_signature: response.razorpay_signature,
-                  orderProofToken: orderData.orderProofToken,
-                }),
-              });
-
-              const verifyData = await verifyRes.json();
-              if (verifyRes.ok && verifyData.success) {
-                await completeAndRedirectOrder(
-                  'razorpay',
-                  'completed',
-                  verifyData.paymentVerificationToken
-                );
-              } else {
-                setCheckoutError(verifyData.message || 'Payment verification failed. Please try again.');
-                setIsProcessing(false);
-              }
-            } catch (handlerErr: any) {
-              setCheckoutError(handlerErr?.message || 'Payment verification failed.');
-              setIsProcessing(false);
-            }
-          },
-          prefill: {
-            name: customerName || user?.full_name || '',
-            email: user?.email || '',
-            contact: customerPhone || user?.phone || '',
-          },
-          theme: { color: '#000000' },
-        };
-
-        const rzp = new window.Razorpay(options);
-        rzp.open();
-        rzp.on('payment.failed', (resp: any) => {
-          setCheckoutError(`Payment failed: ${resp.error.description}`);
-          setIsProcessing(false);
-        });
-      } else {
-        // Simulation mode (only active when live Razorpay keys are not set)
-        const simPaymentId = `pay_sim_${Date.now()}`;
-        const verifyRes = await fetch('/api/payments/razorpay/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            razorpay_order_id: orderData.id,
-            razorpay_payment_id: simPaymentId,
-            is_simulated: true,
-            orderProofToken: orderData.orderProofToken,
-          }),
-        });
-
-        const verifyData = await verifyRes.json();
-        if (verifyRes.ok && verifyData.success) {
-          await completeAndRedirectOrder(
-            'razorpay',
-            'completed',
-            verifyData.paymentVerificationToken
-          );
-        } else {
-          throw new Error(verifyData.message || 'Payment verification failed.');
-        }
-      }
+      await completeAndRedirectOrder();
     } catch (err: any) {
       setCheckoutError(`Checkout failed: ${err.message}`);
       setIsProcessing(false);
     }
   };
 
-  const completeAndRedirectOrder = async (
-    method: PaymentMethod,
-    payStatus: 'completed' | 'pending',
-    paymentVerificationToken?: string
-  ) => {
+  const completeAndRedirectOrder = async () => {
     const orderNumber = generateOrderNumber();
     const order = await createOrder(
       {
@@ -455,8 +347,6 @@ export default function CheckoutPage() {
         tax_amount: taxAmount,
         discount_amount: discountAmount,
         total_amount: effectiveTotalAmount,
-        payment_method: method,
-        payment_status: payStatus,
         special_instructions: deliveryInstructions,
         items: items.map((item, idx) => ({
           id: `oi-${Date.now()}-${idx}`,
@@ -471,7 +361,6 @@ export default function CheckoutPage() {
       },
       {
         couponCode: appliedCoupon?.code,
-        paymentVerificationToken,
       }
     );
 
@@ -501,7 +390,7 @@ export default function CheckoutPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Form: Delivery Address & Payment */}
+        {/* Left Form: Delivery Address & Recipient */}
         <div className="lg:col-span-7 space-y-6">
           {/* Step 1: Address Selection */}
           <div
@@ -758,40 +647,6 @@ export default function CheckoutPage() {
                   rows={2}
                   className="w-full mt-1 p-3 rounded-2xl border border-noir-300 bg-noir-50 focus:bg-white focus:outline-none focus:border-black text-xs text-black"
                 />
-              </div>
-            </div>
-          </div>
-
-          {/* Step 3: Payment Method */}
-          <div className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-[#F5C443] text-[#1A1714] font-bold flex items-center justify-center text-xs font-mono">
-                3
-              </div>
-              <h3 className="font-bold text-sm text-black">Payment Method</h3>
-            </div>
-
-            <div className="p-4 rounded-2xl border border-black bg-noir-50 shadow-sm flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-black text-white">
-                  <CreditCard className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-bold text-xs text-black">
-                      Razorpay Instant UPI & Cards (GPay, PhonePe, Paytm)
-                    </h4>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-                      SECURE
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-noir-500 mt-0.5">
-                    Scan QR or pay via any UPI app directly from your phone.
-                  </p>
-                </div>
-              </div>
-              <div className="w-4 h-4 rounded-full border border-black bg-black text-white flex items-center justify-center">
-                <Check className="w-2.5 h-2.5" />
               </div>
             </div>
           </div>

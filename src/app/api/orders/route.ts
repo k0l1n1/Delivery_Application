@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { getSessionFromRequest, verifyPaymentVerificationProof } from '@/lib/server/session';
+import { getSessionFromRequest } from '@/lib/server/session';
 import { enforceRateLimit } from '@/lib/server/rate-limit';
 import { isPickupOrder } from '@/lib/utils';
 
@@ -114,18 +114,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Please sign in to place an order.' }, { status: 401 });
       }
 
-      const { order, couponCode, paymentVerificationToken } = body;
+      const { order, couponCode } = body;
       const targetUserId = UUID_REGEX.test(session.id) ? session.id : order?.user_id;
       if (!order || !UUID_REGEX.test(targetUserId) || !UUID_REGEX.test(order.restaurant_id)) {
         return NextResponse.json({ skipped: true });
-      }
-
-      const paymentProof = verifyPaymentVerificationProof(paymentVerificationToken);
-      if (!paymentProof || paymentProof.userId !== session.id) {
-        return NextResponse.json(
-          { error: 'Verified payment is required before placing an order.' },
-          { status: 403 }
-        );
       }
 
       const rawItems = Array.isArray(order.items) ? order.items : [];
@@ -349,13 +341,6 @@ export async function POST(req: NextRequest) {
         serverSubtotal + serverDeliveryFee + serverTaxAmount - serverDiscountAmount
       );
 
-      if (paymentProof.amount !== serverTotalAmount) {
-        return NextResponse.json(
-          { error: 'Price changed or did not match verified payment amount. Please refresh and try again.' },
-          { status: 400 }
-        );
-      }
-
       const snapshot = {
         ...(order.delivery_address || {}),
         customer_name: order.customer_name || session.full_name || '',
@@ -377,8 +362,8 @@ export async function POST(req: NextRequest) {
           tax_amount: serverTaxAmount,
           discount_amount: serverDiscountAmount,
           total_amount: serverTotalAmount,
-          payment_method: order.payment_method === 'cod' ? 'cod' : 'razorpay',
-          payment_status: 'completed',
+          payment_method: 'cod',
+          payment_status: 'pending',
           special_instructions: order.special_instructions || null,
         })
         .select()

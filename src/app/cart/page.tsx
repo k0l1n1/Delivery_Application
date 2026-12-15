@@ -360,7 +360,7 @@ export default function CartPage() {
           </div>
 
           <div className="bg-white dark:bg-noir-900 rounded-3xl border border-noir-200 dark:border-noir-800 p-6 shadow-subtle space-y-4">
-            <h3 className="font-bold text-sm text-black dark:text-white">Payment Summary</h3>
+            <h3 className="font-bold text-sm text-black dark:text-white">Order Summary</h3>
 
             <div className="space-y-2.5 text-xs">
               <div className="flex items-center justify-between text-noir-600 dark:text-noir-400">

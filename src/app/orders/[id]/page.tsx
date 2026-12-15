@@ -401,13 +401,6 @@ export default function OrderTrackingPage() {
                 <span className="font-mono">{formatCurrency(order.total_amount)}</span>
               </div>
             </div>
-
-            <div className="pt-2 border-t border-noir-100 flex items-center justify-between text-[11px] font-mono text-noir-500">
-              <span>Method: {order.payment_method.toUpperCase()}</span>
-              <span className="text-emerald-700 font-bold uppercase">
-                {order.payment_status}
-              </span>
-            </div>
           </div>
 
           {/* Destination Details */}

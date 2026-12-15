@@ -80,7 +80,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/checkout" className="hover:text-black dark:hover:text-white transition-colors">
-                  Checkout & Payment
+                  Checkout
                 </Link>
               </li>
             </ul>
@@ -94,9 +94,6 @@ export default function Footer() {
                 <li key={loc}>{loc}</li>
               ))}
             </ul>
-            <div className="pt-2 text-xs font-mono text-noir-500 dark:text-noir-400">
-              Accepted: Razorpay Instant UPI & Cards
-            </div>
           </div>
         </div>
 

@@ -193,8 +193,8 @@ export interface Order {
   tax_amount: number; // in paise
   discount_amount: number; // in paise
   total_amount: number; // in paise
-  payment_method: PaymentMethod;
-  payment_status: PaymentStatus;
+  payment_method?: PaymentMethod;
+  payment_status?: PaymentStatus;
   special_instructions?: string;
   items: OrderItem[];
   estimated_delivery_time?: string;

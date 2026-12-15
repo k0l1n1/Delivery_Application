@@ -9,7 +9,7 @@ interface OrderContextType {
   isLoaded: boolean;
   createOrder: (
     orderData: Omit<Order, 'id' | 'created_at' | 'updated_at'>,
-    options?: { couponCode?: string; paymentVerificationToken?: string }
+    options?: { couponCode?: string }
   ) => Promise<Order>;
   getOrderById: (orderId: string) => Order | undefined;
   updateOrderStatus: (orderId: string, newStatus: OrderStatus) => void;
@@ -142,7 +142,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 
   const createOrder = async (
     orderData: Omit<Order, 'id' | 'created_at' | 'updated_at'>,
-    options?: { couponCode?: string; paymentVerificationToken?: string }
+    options?: { couponCode?: string }
   ): Promise<Order> => {
     const newOrder: Order = {
       ...orderData,
@@ -158,7 +158,6 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
         action: 'create',
         order: newOrder,
         couponCode: options?.couponCode,
-        paymentVerificationToken: options?.paymentVerificationToken,
       }),
     });
 
