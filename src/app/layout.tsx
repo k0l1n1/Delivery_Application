@@ -8,6 +8,7 @@ import { OrderProvider } from '@/lib/store/order-store';
 import { MenuProvider } from '@/lib/store/menu-store';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+import ActiveOrderMiniTracker from '@/components/order/ActiveOrderMiniTracker';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -63,6 +64,7 @@ export default function RootLayout({
                   <main id="main-content" className="flex-1 w-full overflow-x-clip">
                     {children}
                   </main>
+                  <ActiveOrderMiniTracker />
                   <Footer />
                 </OrderProvider>
               </CartProvider>
