@@ -7,7 +7,15 @@ import { useOrders } from '@/lib/store/order-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { getOrderStages, isPickupOrder } from '@/lib/utils';
 import { Order } from '@/types/database';
-import { ArrowRight, Bike, ChefHat, CheckCircle2, PackageCheck, Store } from 'lucide-react';
+import {
+  Bike,
+  Check,
+  ChefHat,
+  ChevronRight,
+  Clock,
+  PackageCheck,
+  Store,
+} from 'lucide-react';
 
 const RECENT_DELIVERY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -50,7 +58,7 @@ export default function ActiveOrderMiniTracker() {
 
   const userOrders = orders.filter((o) => o.user_id === user.id && o.status !== 'cancelled');
 
-  // Show active in-progress orders first, or delivered orders that the user hasn't tapped yet
+  // Show active in-progress orders first, or delivered orders that the user hasn't pressed yet
   const inProgressOrders = userOrders.filter((o) => o.status !== 'delivered');
   const unacknowledgedDelivered = userOrders.filter(
     (o) =>
@@ -68,7 +76,7 @@ export default function ActiveOrderMiniTracker() {
   const activeOrder = visibleOrders[0];
   const isDelivered = activeOrder.status === 'delivered';
 
-  // Hide when already viewing this order's main tracking page or on staff/auth screens
+  // Hide when already viewing this order's tracking page or on staff/auth portals
   const isOnOrderTrackingPage =
     pathname === `/orders/${activeOrder.order_number}` ||
     pathname === `/orders/${activeOrder.id}`;
@@ -91,12 +99,14 @@ export default function ActiveOrderMiniTracker() {
   const rawIdx = stages.findIndex((s) => s.key === effectiveStatus);
   const currentStageIndex = rawIdx >= 0 ? rawIdx : 0;
   const currentStage = stages[currentStageIndex];
+  const progressPercent = isDelivered
+    ? 100
+    : Math.min(92, Math.max(16, Math.round(((currentStageIndex + 1) / stages.length) * 100)));
 
   const totalItemsCount = (activeOrder.items || []).reduce(
     (sum, item) => sum + (item.quantity || 1),
     0
   );
-  const firstDishName = activeOrder.items?.[0]?.food_name || activeOrder.restaurant_name;
 
   const handlePress = () => {
     if (!isDelivered || !ackKey) return;
@@ -112,117 +122,85 @@ export default function ActiveOrderMiniTracker() {
 
   const renderStageIcon = () => {
     if (isDelivered) {
-      return <CheckCircle2 className="w-5 h-5 text-white" />;
+      return <Check className="w-4 h-4 stroke-[2.5]" />;
     }
     if (effectiveStatus === 'out_for_delivery') {
-      return <Bike className="w-4 h-4 text-[#1A1714]" />;
+      return <Bike className="w-4 h-4" />;
     }
     if (effectiveStatus === 'ready') {
-      return isPickup ? (
-        <Store className="w-4 h-4 text-[#1A1714]" />
-      ) : (
-        <PackageCheck className="w-4 h-4 text-[#1A1714]" />
-      );
+      return isPickup ? <Store className="w-4 h-4" /> : <PackageCheck className="w-4 h-4" />;
     }
     if (effectiveStatus === 'confirmed' || effectiveStatus === 'preparing') {
-      return <ChefHat className="w-4 h-4 text-[#1A1714]" />;
+      return <ChefHat className="w-4 h-4" />;
     }
-    return <CheckCircle2 className="w-4 h-4 text-[#1A1714]" />;
+    return <Clock className="w-4 h-4" />;
   };
 
   return (
-    <div className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-5 sm:w-[390px] z-40 pointer-events-none">
+    <div className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-5 sm:w-[368px] z-40 pointer-events-none">
       <Link
         href={`/orders/${activeOrder.order_number}`}
         onClick={handlePress}
-        aria-label={`Track order ${activeOrder.order_number}: ${currentStage?.label || activeOrder.status}`}
-        className="pointer-events-auto block rounded-2xl bg-[#1A1714] text-white border border-[#2E2923] shadow-2xl p-3.5 hover:bg-[#24201C] active:scale-[0.99] transition-all group"
+        aria-label={`Order ${activeOrder.order_number}: ${currentStage?.label || activeOrder.status}. Open order details.`}
+        className="pointer-events-auto block rounded-2xl bg-white/95 backdrop-blur-md text-[#1A1714] border border-[#E8E2D5] shadow-[0_14px_34px_-10px_rgba(26,23,20,0.16)] px-3.5 py-3 hover:border-[#D5CCB8] hover:shadow-[0_18px_38px_-10px_rgba(26,23,20,0.2)] active:scale-[0.99] transition-all group"
       >
         <div className="flex items-center gap-3">
-          {/* Status Icon */}
+          {/* Clean Status Icon */}
           <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 relative ${
-              isDelivered ? 'bg-emerald-600' : 'bg-[#F5C443]'
+            className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+              isDelivered
+                ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                : 'bg-[#FAF8F3] border border-[#E8E2D5] text-[#1A1714]'
             }`}
           >
             {renderStageIcon()}
-            {!isDelivered && (
-              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border border-[#1A1714]" />
-              </span>
-            )}
           </div>
 
-          {/* Center Status & Summary */}
+          {/* Primary Status & Clean Summary */}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <span
-                className={`font-mono text-[10px] font-bold uppercase tracking-wider ${
-                  isDelivered ? 'text-emerald-400' : 'text-[#F5C443]'
-                }`}
-              >
-                #{activeOrder.order_number}
-              </span>
-              {!isDelivered && visibleOrders.length > 1 && (
-                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-white/90">
-                  +{visibleOrders.length - 1} active
+              <p className="text-[13px] sm:text-sm font-bold text-[#1A1714] truncate">
+                {currentStage?.label || 'Preparing your order'}
+              </p>
+              {!isDelivered && (
+                <span className="shrink-0 text-[11px] font-medium text-[#5E5850]">
+                  · {isPickup ? '8–12m' : '8–14m'}
                 </span>
               )}
-              <span className="text-[10px] font-mono text-white/70 truncate">
-                {isDelivered
-                  ? isPickup
-                    ? '• Picked Up'
-                    : '• Delivered'
-                  : isPickup
-                    ? '• Pickup'
-                    : '• Delivery'}
-              </span>
             </div>
 
-            <p className="text-xs sm:text-sm font-bold text-white truncate mt-0.5">
-              {currentStage?.label || 'Preparing Order'}
-            </p>
-
-            <p className="text-[11px] text-white/75 truncate">
+            <p className="text-xs text-[#5E5850] truncate mt-0.5">
               {isDelivered
-                ? 'Tap to view order details & dismiss'
-                : totalItemsCount > 0
-                  ? `${totalItemsCount} ${totalItemsCount === 1 ? 'item' : 'items'} • ${firstDishName}`
-                  : activeOrder.restaurant_name}
+                ? `Order #${activeOrder.order_number} · Tap to view & dismiss`
+                : `Order #${activeOrder.order_number} · ${totalItemsCount} ${totalItemsCount === 1 ? 'item' : 'items'}${
+                    visibleOrders.length > 1 ? ` · +${visibleOrders.length - 1} more` : ''
+                  }`}
             </p>
           </div>
 
-          {/* Track / View CTA */}
+          {/* Minimal Chevron Indicator */}
           <div
-            className={`shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-full text-xs font-semibold transition-colors ${
+            className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
               isDelivered
-                ? 'bg-emerald-600 group-hover:bg-emerald-500 text-white'
-                : 'bg-[#F5C443] group-hover:bg-[#EAB32E] text-[#1A1714]'
+                ? 'bg-emerald-600 text-white group-hover:bg-emerald-700'
+                : 'bg-[#F5C443] text-[#1A1714] group-hover:bg-[#EAB32E]'
             }`}
           >
-            <span>{isDelivered ? 'View' : 'Track'}</span>
-            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </div>
         </div>
 
-        {/* Mini Segmented Progress Bar */}
-        <div className="mt-2.5 flex items-center gap-1" aria-hidden="true">
-          {stages.map((stage, idx) => {
-            const done = idx <= currentStageIndex;
-            return (
-              <span
-                key={stage.key}
-                className={`h-1 flex-1 rounded-full transition-colors ${
-                  done
-                    ? isDelivered
-                      ? 'bg-emerald-500'
-                      : 'bg-[#F5C443]'
-                    : 'bg-white/15'
-                }`}
-              />
-            );
-          })}
+        {/* Smooth Progress Track */}
+        <div
+          className="mt-2.5 h-1 w-full rounded-full bg-[#F2EFE7] overflow-hidden"
+          aria-hidden="true"
+        >
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              isDelivered ? 'bg-emerald-600' : 'bg-[#1A1714]'
+            }`}
+            style={{ width: `${progressPercent}%` }}
+          />
         </div>
       </Link>
     </div>
