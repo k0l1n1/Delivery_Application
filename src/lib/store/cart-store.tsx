@@ -1,9 +1,21 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  useCallback,
+} from 'react';
 import { CartItem, CartItemOption, FoodItem, Coupon } from '@/types/database';
 import { MOCK_COUPONS } from '@/lib/data/mock-data';
 import { useMenu } from '@/lib/store/menu-store';
+import { useAuth } from '@/lib/store/auth-context';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface CartContextType {
   items: CartItem[];
@@ -35,12 +47,176 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { restaurants, coupons } = useMenu();
+  const { user } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [restaurantName, setRestaurantName] = useState<string | null>(null);
   const [restaurantDeliveryFee, setRestaurantDeliveryFee] = useState<number>(1000);
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
+
+  const isRemoteSyncingRef = useRef<boolean>(false);
+  const lastRemoteFetchRef = useRef<number>(0);
+  const pushQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const restaurantsRef = useRef(restaurants);
+  restaurantsRef.current = restaurants;
+
+  const canSyncUserCart = Boolean(
+    isSupabaseConfigured && supabase && user?.id && UUID_REGEX.test(user.id)
+  );
+
+  const pullCartFromSupabase = useCallback(async () => {
+    if (!canSyncUserCart || !supabase || !user?.id) return;
+    const client = supabase;
+    try {
+      const { data: cartRow, error: cartError } = await client
+        .from('carts')
+        .select('id, restaurant_id')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (cartError) return;
+
+      if (!cartRow) {
+        // Remote cart is empty
+        isRemoteSyncingRef.current = true;
+        setItems([]);
+        setRestaurantId(null);
+        setRestaurantName(null);
+        setAppliedCoupon(null);
+        lastRemoteFetchRef.current = Date.now();
+        return;
+      }
+
+      const { data: dbItems, error: itemsError } = await client
+        .from('cart_items')
+        .select('food_item_id, quantity, selected_customizations, item_price, total_price')
+        .eq('cart_id', cartRow.id)
+        .order('created_at', { ascending: true });
+
+      if (itemsError) return;
+
+      const currentRestaurants = restaurantsRef.current || [];
+      const rest = currentRestaurants.find((r) => r.id === cartRow.restaurant_id);
+      const liveItemsMap = new Map<string, FoodItem>();
+      currentRestaurants.forEach((r) => (r.items || []).forEach((it) => liveItemsMap.set(it.id, it)));
+
+      const mappedItems: CartItem[] = (dbItems || []).map((row) => {
+        const customizations: CartItemOption[] = Array.isArray(row.selected_customizations)
+          ? (row.selected_customizations as CartItemOption[])
+          : [];
+        const customKey = customizations.map((c) => c.option_id).sort().join('-');
+        const liveItem = liveItemsMap.get(row.food_item_id);
+        const optionsTotal = customizations.reduce((acc, opt) => acc + (opt.price_in_paise || 0), 0);
+        const basePrice = liveItem ? liveItem.price : Math.max(0, row.item_price - optionsTotal);
+        const unitPrice = liveItem ? liveItem.price + optionsTotal : row.item_price;
+
+        return {
+          id: `${row.food_item_id}-${customKey || 'standard'}`,
+          food_item_id: row.food_item_id,
+          restaurant_id: cartRow.restaurant_id || '',
+          restaurant_name: rest?.name || '',
+          name: liveItem?.name || 'Menu Item',
+          image_url: liveItem?.image_url || '',
+          is_veg: liveItem?.is_veg ?? true,
+          base_price: basePrice,
+          unit_price: unitPrice,
+          quantity: row.quantity,
+          max_stock: liveItem?.stock_count ?? null,
+          selected_customizations: customizations,
+          total_price: unitPrice * row.quantity,
+        };
+      });
+
+      isRemoteSyncingRef.current = true;
+      setItems(mappedItems);
+      if (mappedItems.length > 0 && cartRow.restaurant_id) {
+        setRestaurantId(cartRow.restaurant_id);
+        if (rest) {
+          setRestaurantName(rest.name);
+          setRestaurantDeliveryFee(rest.delivery_fee ?? 0);
+        }
+      } else {
+        setRestaurantId(null);
+        setRestaurantName(null);
+      }
+      lastRemoteFetchRef.current = Date.now();
+    } catch {
+      // ignore transient network errors
+    }
+  }, [canSyncUserCart, user?.id]);
+
+  const pushCartToSupabase = useCallback(
+    (nextItems: CartItem[], nextRestaurantId: string | null) => {
+      if (!canSyncUserCart || !supabase || !user?.id) return;
+      const client = supabase;
+      const userId = user.id;
+
+      pushQueueRef.current = pushQueueRef.current.then(async () => {
+        try {
+          if (nextItems.length === 0 || !nextRestaurantId || !UUID_REGEX.test(nextRestaurantId)) {
+            await client.from('carts').delete().eq('user_id', userId);
+            return;
+          }
+
+          const validItems = nextItems.filter((it) => UUID_REGEX.test(it.food_item_id));
+          if (validItems.length === 0) {
+            await client.from('carts').delete().eq('user_id', userId);
+            return;
+          }
+
+          const { data: existingCart } = await client
+            .from('carts')
+            .select('id')
+            .eq('user_id', userId)
+            .order('updated_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          let cartId = existingCart?.id as string | undefined;
+
+          if (cartId) {
+            await client
+              .from('carts')
+              .update({
+                restaurant_id: nextRestaurantId,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', cartId);
+          } else {
+            const { data: insertedCart } = await client
+              .from('carts')
+              .insert({
+                user_id: userId,
+                restaurant_id: nextRestaurantId,
+              })
+              .select('id')
+              .single();
+            cartId = insertedCart?.id;
+          }
+
+          if (!cartId) return;
+
+          await client.from('cart_items').delete().eq('cart_id', cartId);
+          await client.from('cart_items').insert(
+            validItems.map((it) => ({
+              cart_id: cartId,
+              food_item_id: it.food_item_id,
+              quantity: it.quantity,
+              selected_customizations: it.selected_customizations || [],
+              item_price: it.unit_price,
+              total_price: it.total_price,
+            }))
+          );
+        } catch {
+          // ignore transient errors
+        }
+      });
+    },
+    [canSyncUserCart, user?.id]
+  );
 
   // Restore cart on mount
   useEffect(() => {
@@ -149,7 +325,50 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [coupons, appliedCoupon]);
 
-  // Persist cart
+  // Initial load & realtime/focus sync with Supabase for authenticated users
+  useEffect(() => {
+    if (!isLoaded || !canSyncUserCart || !supabase || !user?.id) return;
+    const client = supabase;
+
+    pullCartFromSupabase();
+
+    const channel = client
+      .channel(`cart-sync-${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'carts', filter: `user_id=eq.${user.id}` },
+        () => {
+          pullCartFromSupabase();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'cart_items' },
+        () => {
+          if (Date.now() - lastRemoteFetchRef.current > 400) {
+            pullCartFromSupabase();
+          }
+        }
+      )
+      .subscribe();
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        pullCartFromSupabase();
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      client.removeChannel(channel);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [isLoaded, canSyncUserCart, user?.id, pullCartFromSupabase]);
+
+  // Persist cart to localStorage and Supabase
   useEffect(() => {
     if (!isLoaded) return;
     try {
@@ -166,7 +385,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-  }, [items, restaurantId, restaurantName, restaurantDeliveryFee, appliedCoupon]);
+
+    if (isRemoteSyncingRef.current) {
+      isRemoteSyncingRef.current = false;
+      return;
+    }
+
+    if (canSyncUserCart) {
+      pushCartToSupabase(items, restaurantId);
+    }
+  }, [
+    isLoaded,
+    items,
+    restaurantId,
+    restaurantName,
+    restaurantDeliveryFee,
+    appliedCoupon,
+    canSyncUserCart,
+    pushCartToSupabase,
+  ]);
 
   const addItem = (
     item: FoodItem,
