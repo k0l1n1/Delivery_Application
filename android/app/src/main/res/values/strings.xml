@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Noir Delivery</string>
-    <string name="title_activity_main">Noir Delivery</string>
+    <string name="app_name">Millet Delivary</string>
+    <string name="title_activity_main">Millet Delivary</string>
     <string name="package_name">com.noirdelivery.app</string>
     <string name="custom_url_scheme">com.noirdelivery.app</string>
 </resources>

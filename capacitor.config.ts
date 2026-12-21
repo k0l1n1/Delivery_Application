@@ -6,7 +6,7 @@ const isHttp = serverUrl.startsWith('http://');
 
 const config: CapacitorConfig = {
   appId: 'com.noirdelivery.app',
-  appName: 'Noir Delivery',
+  appName: 'Millet Delivary',
   webDir: 'capacitor-www',
   server: {
     url: serverUrl,
