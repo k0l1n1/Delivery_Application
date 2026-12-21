@@ -94,6 +94,7 @@ export default function CheckoutPage() {
     name?: string;
     phone?: string;
     alternatePhone?: string;
+    instructions?: string;
   }>({});
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
@@ -275,7 +276,13 @@ export default function CheckoutPage() {
       return;
     }
 
-    const errors: { address?: string; name?: string; phone?: string; alternatePhone?: string } = {};
+    const errors: {
+      address?: string;
+      name?: string;
+      phone?: string;
+      alternatePhone?: string;
+      instructions?: string;
+    } = {};
     if (fulfillmentType === 'delivery' && !selectedAddress) {
       errors.address = 'Please select or add a delivery location.';
     }
@@ -291,6 +298,9 @@ export default function CheckoutPage() {
       if (!altCheck.valid) {
         errors.alternatePhone = altCheck.error;
       }
+    }
+    if (fulfillmentType === 'delivery' && !deliveryInstructions.trim()) {
+      errors.instructions = 'Delivery instructions are required.';
     }
 
     if (Object.keys(errors).length > 0) {
@@ -347,7 +357,7 @@ export default function CheckoutPage() {
         tax_amount: taxAmount,
         discount_amount: discountAmount,
         total_amount: effectiveTotalAmount,
-        special_instructions: deliveryInstructions,
+        special_instructions: deliveryInstructions.trim(),
         items: items.map((item, idx) => ({
           id: `oi-${Date.now()}-${idx}`,
           order_id: '',
@@ -632,21 +642,39 @@ export default function CheckoutPage() {
 
               <div>
                 <label className="text-xs font-mono uppercase text-noir-500">
-                  {fulfillmentType === 'pickup'
-                    ? 'Pickup Instructions (Optional)'
-                    : 'Delivery Instructions (Optional)'}
+                  {fulfillmentType === 'pickup' ? (
+                    'Pickup Instructions (Optional)'
+                  ) : (
+                    <>
+                      Delivery Instructions <span className="text-red-500">*</span>
+                    </>
+                  )}
                 </label>
                 <textarea
+                  required={fulfillmentType === 'delivery'}
                   value={deliveryInstructions}
-                  onChange={(e) => setDeliveryInstructions(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setDeliveryInstructions(val);
+                    if (fieldErrors.instructions && val.trim()) {
+                      setFieldErrors((prev) => ({ ...prev, instructions: undefined }));
+                    }
+                  }}
                   placeholder={
                     fulfillmentType === 'pickup'
                       ? 'Special instructions for kitchen pickup...'
                       : 'Special instructions for the delivery courier...'
                   }
                   rows={2}
-                  className="w-full mt-1 p-3 rounded-2xl border border-noir-300 bg-noir-50 focus:bg-white focus:outline-none focus:border-black text-xs text-black"
+                  className={`w-full mt-1 p-3 rounded-2xl border bg-noir-50 focus:bg-white focus:outline-none focus:border-black text-xs text-black ${
+                    fieldErrors.instructions ? '!border-red-500' : 'border-noir-300'
+                  }`}
                 />
+                {fieldErrors.instructions && (
+                  <p className="text-[11px] font-mono text-red-600 mt-1">
+                    {fieldErrors.instructions}
+                  </p>
+                )}
               </div>
             </div>
           </div>

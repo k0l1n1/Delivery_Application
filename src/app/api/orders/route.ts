@@ -269,6 +269,12 @@ export async function POST(req: NextRequest) {
       let serverDeliveryFee = 0;
       const pickup = isPickupOrder(order);
       if (!pickup) {
+        if (!String(order.special_instructions || '').trim()) {
+          return NextResponse.json(
+            { error: 'Delivery instructions are required for delivery orders.' },
+            { status: 400 }
+          );
+        }
         let parsedSettings: {
           deliveryLocations?: string[];
           locationFees?: Record<string, number>;
