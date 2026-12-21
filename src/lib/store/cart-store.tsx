@@ -13,9 +13,15 @@ import { CartItem, CartItemOption, FoodItem, Coupon } from '@/types/database';
 import { MOCK_COUPONS } from '@/lib/data/mock-data';
 import { useMenu } from '@/lib/store/menu-store';
 import { useAuth } from '@/lib/store/auth-context';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function getCartSignature(restId: string | null, cartItems: CartItem[]): string {
+  return `${restId || ''}::${cartItems
+    .map((it) => `${it.id}:${it.quantity}:${it.unit_price}:${it.name}`)
+    .join('|')}`;
+}
 
 interface CartContextType {
   items: CartItem[];
@@ -47,7 +53,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { restaurants, coupons } = useMenu();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [restaurantName, setRestaurantName] = useState<string | null>(null);
@@ -55,170 +61,24 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
 
-  const isRemoteSyncingRef = useRef<boolean>(false);
-  const lastRemoteFetchRef = useRef<number>(0);
-  const pushQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const itemsRef = useRef<CartItem[]>([]);
+  itemsRef.current = items;
+  const restaurantIdRef = useRef<string | null>(null);
+  restaurantIdRef.current = restaurantId;
   const restaurantsRef = useRef(restaurants);
   restaurantsRef.current = restaurants;
 
+  const localCartOwnerRef = useRef<string | null>(null);
+  const syncedUserIdRef = useRef<string | null>(null);
+  const lastLocalMutationAtRef = useRef<number>(0);
+  const pushInFlightCountRef = useRef<number>(0);
+  const pushQueueRef = useRef<Promise<void>>(Promise.resolve());
+
   const canSyncUserCart = Boolean(
-    isSupabaseConfigured && supabase && user?.id && UUID_REGEX.test(user.id)
+    isSupabaseConfigured && user?.id && UUID_REGEX.test(user.id) && user.role !== 'admin'
   );
 
-  const pullCartFromSupabase = useCallback(async () => {
-    if (!canSyncUserCart || !supabase || !user?.id) return;
-    const client = supabase;
-    try {
-      const { data: cartRow, error: cartError } = await client
-        .from('carts')
-        .select('id, restaurant_id')
-        .eq('user_id', user.id)
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (cartError) return;
-
-      if (!cartRow) {
-        // Remote cart is empty
-        isRemoteSyncingRef.current = true;
-        setItems([]);
-        setRestaurantId(null);
-        setRestaurantName(null);
-        setAppliedCoupon(null);
-        lastRemoteFetchRef.current = Date.now();
-        return;
-      }
-
-      const { data: dbItems, error: itemsError } = await client
-        .from('cart_items')
-        .select('food_item_id, quantity, selected_customizations, item_price, total_price')
-        .eq('cart_id', cartRow.id)
-        .order('created_at', { ascending: true });
-
-      if (itemsError) return;
-
-      const currentRestaurants = restaurantsRef.current || [];
-      const rest = currentRestaurants.find((r) => r.id === cartRow.restaurant_id);
-      const liveItemsMap = new Map<string, FoodItem>();
-      currentRestaurants.forEach((r) => (r.items || []).forEach((it) => liveItemsMap.set(it.id, it)));
-
-      const mappedItems: CartItem[] = (dbItems || []).map((row) => {
-        const customizations: CartItemOption[] = Array.isArray(row.selected_customizations)
-          ? (row.selected_customizations as CartItemOption[])
-          : [];
-        const customKey = customizations.map((c) => c.option_id).sort().join('-');
-        const liveItem = liveItemsMap.get(row.food_item_id);
-        const optionsTotal = customizations.reduce((acc, opt) => acc + (opt.price_in_paise || 0), 0);
-        const basePrice = liveItem ? liveItem.price : Math.max(0, row.item_price - optionsTotal);
-        const unitPrice = liveItem ? liveItem.price + optionsTotal : row.item_price;
-
-        return {
-          id: `${row.food_item_id}-${customKey || 'standard'}`,
-          food_item_id: row.food_item_id,
-          restaurant_id: cartRow.restaurant_id || '',
-          restaurant_name: rest?.name || '',
-          name: liveItem?.name || 'Menu Item',
-          image_url: liveItem?.image_url || '',
-          is_veg: liveItem?.is_veg ?? true,
-          base_price: basePrice,
-          unit_price: unitPrice,
-          quantity: row.quantity,
-          max_stock: liveItem?.stock_count ?? null,
-          selected_customizations: customizations,
-          total_price: unitPrice * row.quantity,
-        };
-      });
-
-      isRemoteSyncingRef.current = true;
-      setItems(mappedItems);
-      if (mappedItems.length > 0 && cartRow.restaurant_id) {
-        setRestaurantId(cartRow.restaurant_id);
-        if (rest) {
-          setRestaurantName(rest.name);
-          setRestaurantDeliveryFee(rest.delivery_fee ?? 0);
-        }
-      } else {
-        setRestaurantId(null);
-        setRestaurantName(null);
-      }
-      lastRemoteFetchRef.current = Date.now();
-    } catch {
-      // ignore transient network errors
-    }
-  }, [canSyncUserCart, user?.id]);
-
-  const pushCartToSupabase = useCallback(
-    (nextItems: CartItem[], nextRestaurantId: string | null) => {
-      if (!canSyncUserCart || !supabase || !user?.id) return;
-      const client = supabase;
-      const userId = user.id;
-
-      pushQueueRef.current = pushQueueRef.current.then(async () => {
-        try {
-          if (nextItems.length === 0 || !nextRestaurantId || !UUID_REGEX.test(nextRestaurantId)) {
-            await client.from('carts').delete().eq('user_id', userId);
-            return;
-          }
-
-          const validItems = nextItems.filter((it) => UUID_REGEX.test(it.food_item_id));
-          if (validItems.length === 0) {
-            await client.from('carts').delete().eq('user_id', userId);
-            return;
-          }
-
-          const { data: existingCart } = await client
-            .from('carts')
-            .select('id')
-            .eq('user_id', userId)
-            .order('updated_at', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          let cartId = existingCart?.id as string | undefined;
-
-          if (cartId) {
-            await client
-              .from('carts')
-              .update({
-                restaurant_id: nextRestaurantId,
-                updated_at: new Date().toISOString(),
-              })
-              .eq('id', cartId);
-          } else {
-            const { data: insertedCart } = await client
-              .from('carts')
-              .insert({
-                user_id: userId,
-                restaurant_id: nextRestaurantId,
-              })
-              .select('id')
-              .single();
-            cartId = insertedCart?.id;
-          }
-
-          if (!cartId) return;
-
-          await client.from('cart_items').delete().eq('cart_id', cartId);
-          await client.from('cart_items').insert(
-            validItems.map((it) => ({
-              cart_id: cartId,
-              food_item_id: it.food_item_id,
-              quantity: it.quantity,
-              selected_customizations: it.selected_customizations || [],
-              item_price: it.unit_price,
-              total_price: it.total_price,
-            }))
-          );
-        } catch {
-          // ignore transient errors
-        }
-      });
-    },
-    [canSyncUserCart, user?.id]
-  );
-
-  // Restore cart on mount
+  // Restore cart from localStorage on mount
   useEffect(() => {
     try {
       const savedCart = localStorage.getItem('noir_cart');
@@ -232,6 +92,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 : [],
             }))
           : [];
+        localCartOwnerRef.current =
+          typeof parsed?.userId === 'string' ? parsed.userId : null;
+        itemsRef.current = safeItems;
+        restaurantIdRef.current = parsed?.restaurantId || null;
         setItems(safeItems);
         setRestaurantId(parsed?.restaurantId || null);
         setRestaurantName(parsed?.restaurantName || null);
@@ -304,6 +168,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (changed) {
+      itemsRef.current = syncedItems;
       setItems(syncedItems);
     }
   }, [restaurants, restaurantId, restaurantName, restaurantDeliveryFee, items]);
@@ -325,56 +190,237 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [coupons, appliedCoupon]);
 
-  // Initial load & realtime/focus sync with Supabase for authenticated users
-  useEffect(() => {
-    if (!isLoaded || !canSyncUserCart || !supabase || !user?.id) return;
-    const client = supabase;
+  const pushCartToServer = useCallback(
+    (nextItems: CartItem[], nextRestaurantId: string | null) => {
+      if (!canSyncUserCart) return;
 
-    pullCartFromSupabase();
+      pushInFlightCountRef.current += 1;
+      pushQueueRef.current = pushQueueRef.current
+        .then(async () => {
+          try {
+            await fetch('/api/cart', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                restaurantId: nextRestaurantId,
+                items: nextItems,
+              }),
+            });
+          } catch {
+            // Keep localStorage copy on transient network error
+          }
+        })
+        .finally(() => {
+          pushInFlightCountRef.current = Math.max(0, pushInFlightCountRef.current - 1);
+        });
+    },
+    [canSyncUserCart]
+  );
 
-    const channel = client
-      .channel(`cart-sync-${user.id}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'carts', filter: `user_id=eq.${user.id}` },
-        () => {
-          pullCartFromSupabase();
+  const pullCartFromServer = useCallback(
+    async (isInitialForUser: boolean) => {
+      if (!canSyncUserCart || !user?.id) return;
+      const requestStartedAt = Date.now();
+      try {
+        const res = await fetch('/api/cart', { cache: 'no-store' });
+        if (!res.ok) return;
+        const json = await res.json();
+
+        // Discard stale responses if user interacted locally or a push is pending
+        if (
+          lastLocalMutationAtRef.current > requestStartedAt ||
+          pushInFlightCountRef.current > 0
+        ) {
+          return;
         }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'cart_items' },
-        () => {
-          if (Date.now() - lastRemoteFetchRef.current > 400) {
-            pullCartFromSupabase();
+
+        const remoteCart = json?.cart;
+        if (!remoteCart || !Array.isArray(remoteCart.items) || remoteCart.items.length === 0) {
+          if (isInitialForUser) {
+            const owner = localCartOwnerRef.current;
+            const hasLocalItems = itemsRef.current.length > 0;
+            if (hasLocalItems && (owner === null || owner === user.id)) {
+              localCartOwnerRef.current = user.id;
+              pushCartToServer(itemsRef.current, restaurantIdRef.current);
+            } else if (hasLocalItems) {
+              itemsRef.current = [];
+              restaurantIdRef.current = null;
+              localCartOwnerRef.current = user.id;
+              setItems([]);
+              setRestaurantId(null);
+              setRestaurantName(null);
+              setAppliedCoupon(null);
+            } else {
+              localCartOwnerRef.current = user.id;
+            }
+          } else if (itemsRef.current.length > 0) {
+            // Cleared on another device
+            itemsRef.current = [];
+            restaurantIdRef.current = null;
+            setItems([]);
+            setRestaurantId(null);
+            setRestaurantName(null);
+            setAppliedCoupon(null);
+          }
+          return;
+        }
+
+        const currentRestaurants = restaurantsRef.current || [];
+        const rest = currentRestaurants.find((r) => r.id === remoteCart.restaurant_id);
+        const liveItemsMap = new Map<string, FoodItem>();
+        currentRestaurants.forEach((r) => (r.items || []).forEach((it) => liveItemsMap.set(it.id, it)));
+
+        const mappedItems: CartItem[] = remoteCart.items.map(
+          (row: {
+            food_item_id: string;
+            quantity: number;
+            selected_customizations?: CartItemOption[];
+            item_price: number;
+          }) => {
+            const customizations: CartItemOption[] = Array.isArray(row.selected_customizations)
+              ? row.selected_customizations
+              : [];
+            const customKey = customizations.map((c) => c.option_id).sort().join('-');
+            const liveItem = liveItemsMap.get(row.food_item_id);
+            const optionsTotal = customizations.reduce(
+              (acc, opt) => acc + (opt.price_in_paise || 0),
+              0
+            );
+            const basePrice = liveItem
+              ? liveItem.price
+              : Math.max(0, (row.item_price || 0) - optionsTotal);
+            const unitPrice = liveItem ? liveItem.price + optionsTotal : row.item_price || 0;
+
+            return {
+              id: `${row.food_item_id}-${customKey || 'standard'}`,
+              food_item_id: row.food_item_id,
+              restaurant_id: remoteCart.restaurant_id || '',
+              restaurant_name: rest?.name || '',
+              name: liveItem?.name || 'Menu Item',
+              image_url: liveItem?.image_url || '',
+              is_veg: liveItem?.is_veg ?? true,
+              base_price: basePrice,
+              unit_price: unitPrice,
+              quantity: row.quantity,
+              max_stock: liveItem?.stock_count ?? null,
+              selected_customizations: customizations,
+              total_price: unitPrice * row.quantity,
+            };
+          }
+        );
+
+        localCartOwnerRef.current = user.id;
+        const nextRestId = remoteCart.restaurant_id || null;
+        if (
+          getCartSignature(restaurantIdRef.current, itemsRef.current) !==
+          getCartSignature(nextRestId, mappedItems)
+        ) {
+          itemsRef.current = mappedItems;
+          restaurantIdRef.current = nextRestId;
+          setItems(mappedItems);
+          setRestaurantId(nextRestId);
+          if (rest) {
+            setRestaurantName(rest.name);
+            setRestaurantDeliveryFee(rest.delivery_fee ?? 0);
           }
         }
-      )
-      .subscribe();
+      } catch {
+        // Ignore transient network errors; never wipe local cart
+      }
+    },
+    [canSyncUserCart, user?.id, pushCartToServer]
+  );
+
+  // Sync cart on auth change, window focus, cross-tab storage, and short poll
+  useEffect(() => {
+    if (!isLoaded || authLoading) return;
+
+    if (!user?.id) {
+      if (syncedUserIdRef.current !== null) {
+        syncedUserIdRef.current = null;
+        localCartOwnerRef.current = null;
+        itemsRef.current = [];
+        restaurantIdRef.current = null;
+        setItems([]);
+        setRestaurantId(null);
+        setRestaurantName(null);
+        setAppliedCoupon(null);
+      }
+      return;
+    }
+
+    if (!canSyncUserCart) return;
+
+    const isNewUserSession = syncedUserIdRef.current !== user.id;
+    if (isNewUserSession) {
+      if (localCartOwnerRef.current && localCartOwnerRef.current !== user.id) {
+        itemsRef.current = [];
+        restaurantIdRef.current = null;
+        setItems([]);
+        setRestaurantId(null);
+        setRestaurantName(null);
+        setAppliedCoupon(null);
+      }
+      syncedUserIdRef.current = user.id;
+      pullCartFromServer(true);
+    }
 
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        pullCartFromSupabase();
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        pullCartFromServer(false);
+      }
+    };
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'noir_cart' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed?.items)) {
+            itemsRef.current = parsed.items;
+            restaurantIdRef.current = parsed.restaurantId || null;
+            setItems(parsed.items);
+            setRestaurantId(parsed.restaurantId || null);
+            setRestaurantName(parsed.restaurantName || null);
+            setRestaurantDeliveryFee(
+              typeof parsed.restaurantDeliveryFee === 'number'
+                ? parsed.restaurantDeliveryFee
+                : 1000
+            );
+            setAppliedCoupon(parsed.appliedCoupon || null);
+          }
+        } catch {
+          // ignore
+        }
       }
     };
 
     window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('storage', handleStorage);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
-    return () => {
-      client.removeChannel(channel);
-      window.removeEventListener('focus', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-    };
-  }, [isLoaded, canSyncUserCart, user?.id, pullCartFromSupabase]);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        pullCartFromServer(false);
+      }
+    }, 4000);
 
-  // Persist cart to localStorage and Supabase
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('storage', handleStorage);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      clearInterval(interval);
+    };
+  }, [isLoaded, authLoading, user?.id, canSyncUserCart, pullCartFromServer]);
+
+  // Persist cart to localStorage
   useEffect(() => {
     if (!isLoaded) return;
     try {
+      const ownerToSave = user?.id || localCartOwnerRef.current;
       localStorage.setItem(
         'noir_cart',
         JSON.stringify({
+          userId: ownerToSave,
           items,
           restaurantId,
           restaurantName,
@@ -385,25 +431,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-
-    if (isRemoteSyncingRef.current) {
-      isRemoteSyncingRef.current = false;
-      return;
-    }
-
-    if (canSyncUserCart) {
-      pushCartToSupabase(items, restaurantId);
-    }
-  }, [
-    isLoaded,
-    items,
-    restaurantId,
-    restaurantName,
-    restaurantDeliveryFee,
-    appliedCoupon,
-    canSyncUserCart,
-    pushCartToSupabase,
-  ]);
+  }, [isLoaded, user?.id, items, restaurantId, restaurantName, restaurantDeliveryFee, appliedCoupon]);
 
   const addItem = (
     item: FoodItem,
@@ -411,78 +439,91 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     customizations: CartItemOption[] = [],
     quantity = 1
   ): boolean => {
-    // Check if item is from a different restaurant
-    if (restaurantId && restaurantId !== restaurant.id && items.length > 0) {
+    const currentItems = itemsRef.current;
+    const currentRestaurantId = restaurantIdRef.current;
+
+    let baseItems = currentItems;
+    if (currentRestaurantId && currentRestaurantId !== restaurant.id && currentItems.length > 0) {
       const confirmed = window.confirm(
         `Your cart contains gourmet items from "${restaurantName}". Would you like to clear your current cart and start a fresh order from "${restaurant.name}"?`
       );
       if (!confirmed) return false;
-      setItems([]);
+      baseItems = [];
     }
+
+    const optionsTotal = customizations.reduce((acc, opt) => acc + opt.price_in_paise, 0);
+    const unitPrice = item.price + optionsTotal;
+    const customKey = customizations.map((c) => c.option_id).sort().join('-');
+    const cartItemId = `${item.id}-${customKey || 'standard'}`;
+
+    const existing = baseItems.find((i) => i.id === cartItemId);
+    const maxStock =
+      item.stock_count !== undefined && item.stock_count !== null ? item.stock_count : Infinity;
+
+    let nextItems: CartItem[];
+    if (existing) {
+      const nextQty = Math.min(maxStock, existing.quantity + quantity);
+      nextItems = baseItems.map((i) =>
+        i.id === cartItemId
+          ? {
+              ...i,
+              quantity: nextQty,
+              max_stock: item.stock_count ?? null,
+              total_price: nextQty * i.unit_price,
+            }
+          : i
+      );
+    } else {
+      const nextQty = Math.min(maxStock, quantity);
+      if (nextQty <= 0) return false;
+      const newItem: CartItem = {
+        id: cartItemId,
+        food_item_id: item.id,
+        restaurant_id: restaurant.id,
+        restaurant_name: restaurant.name,
+        name: item.name,
+        image_url: item.image_url,
+        is_veg: item.is_veg,
+        base_price: item.price,
+        unit_price: unitPrice,
+        quantity: nextQty,
+        max_stock: item.stock_count ?? null,
+        selected_customizations: customizations,
+        total_price: unitPrice * nextQty,
+      };
+      nextItems = [...baseItems, newItem];
+    }
+
+    lastLocalMutationAtRef.current = Date.now();
+    if (user?.id) localCartOwnerRef.current = user.id;
+    itemsRef.current = nextItems;
+    restaurantIdRef.current = restaurant.id;
 
     setRestaurantId(restaurant.id);
     setRestaurantName(restaurant.name);
     setRestaurantDeliveryFee(restaurant.delivery_fee ?? 0);
+    setItems(nextItems);
 
-    // Calculate item unit price with customizations
-    const optionsTotal = customizations.reduce((acc, opt) => acc + opt.price_in_paise, 0);
-    const unitPrice = item.price + optionsTotal;
-
-    // Generate unique ID based on food ID + sorted customization choices
-    const customKey = customizations.map((c) => c.option_id).sort().join('-');
-    const cartItemId = `${item.id}-${customKey || 'standard'}`;
-
-    setItems((prev) => {
-      const existing = prev.find((i) => i.id === cartItemId);
-      const maxStock =
-        item.stock_count !== undefined && item.stock_count !== null ? item.stock_count : Infinity;
-      if (existing) {
-        const nextQty = Math.min(maxStock, existing.quantity + quantity);
-        return prev.map((i) =>
-          i.id === cartItemId
-            ? {
-                ...i,
-                quantity: nextQty,
-                max_stock: item.stock_count ?? null,
-                total_price: nextQty * i.unit_price,
-              }
-            : i
-        );
-      } else {
-        const nextQty = Math.min(maxStock, quantity);
-        if (nextQty <= 0) return prev;
-        const newItem: CartItem = {
-          id: cartItemId,
-          food_item_id: item.id,
-          restaurant_id: restaurant.id,
-          restaurant_name: restaurant.name,
-          name: item.name,
-          image_url: item.image_url,
-          is_veg: item.is_veg,
-          base_price: item.price,
-          unit_price: unitPrice,
-          quantity: nextQty,
-          max_stock: item.stock_count ?? null,
-          selected_customizations: customizations,
-          total_price: unitPrice * nextQty,
-        };
-        return [...prev, newItem];
-      }
-    });
-
+    pushCartToServer(nextItems, restaurant.id);
     return true;
   };
 
   const removeItem = (cartItemId: string) => {
-    setItems((prev) => {
-      const filtered = prev.filter((i) => i.id !== cartItemId);
-      if (filtered.length === 0) {
-        setRestaurantId(null);
-        setRestaurantName(null);
-        setAppliedCoupon(null);
-      }
-      return filtered;
-    });
+    const filtered = itemsRef.current.filter((i) => i.id !== cartItemId);
+    const nextRestId = filtered.length === 0 ? null : restaurantIdRef.current;
+
+    lastLocalMutationAtRef.current = Date.now();
+    itemsRef.current = filtered;
+    restaurantIdRef.current = nextRestId;
+
+    setItems(filtered);
+    if (filtered.length === 0) {
+      setRestaurantId(null);
+      setRestaurantName(null);
+      setAppliedCoupon(null);
+    }
+
+    pushCartToServer(filtered, nextRestId);
   };
 
   const updateQuantity = (cartItemId: string, newQuantity: number) => {
@@ -491,26 +532,35 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== cartItemId) return item;
-        const maxAllowed =
-          item.max_stock !== undefined && item.max_stock !== null ? item.max_stock : Infinity;
-        const clampedQty = Math.min(maxAllowed, newQuantity);
-        return {
-          ...item,
-          quantity: clampedQty,
-          total_price: item.unit_price * clampedQty,
-        };
-      })
-    );
+    const nextItems = itemsRef.current.map((item) => {
+      if (item.id !== cartItemId) return item;
+      const maxAllowed =
+        item.max_stock !== undefined && item.max_stock !== null ? item.max_stock : Infinity;
+      const clampedQty = Math.min(maxAllowed, newQuantity);
+      return {
+        ...item,
+        quantity: clampedQty,
+        total_price: item.unit_price * clampedQty,
+      };
+    });
+
+    lastLocalMutationAtRef.current = Date.now();
+    itemsRef.current = nextItems;
+    setItems(nextItems);
+
+    pushCartToServer(nextItems, restaurantIdRef.current);
   };
 
   const clearCart = () => {
+    lastLocalMutationAtRef.current = Date.now();
+    itemsRef.current = [];
+    restaurantIdRef.current = null;
     setItems([]);
     setRestaurantId(null);
     setRestaurantName(null);
     setAppliedCoupon(null);
+
+    pushCartToServer([], null);
   };
 
   const subtotal = useMemo(() => {
@@ -519,13 +569,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const deliveryFee = useMemo(() => {
     if (items.length === 0) return 0;
-    // Waive delivery fee if subtotal exceeds ₹1,500
     if (subtotal >= 150000) return 0;
     return restaurantDeliveryFee;
   }, [items.length, subtotal, restaurantDeliveryFee]);
 
   const taxAmount = useMemo(() => {
-    // 5% GST standard for restaurants
     return Math.round(subtotal * 0.05);
   }, [subtotal]);
 

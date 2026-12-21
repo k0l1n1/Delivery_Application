@@ -11,7 +11,8 @@ export default function Footer() {
   useEffect(() => {
     const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
       .Capacitor;
-    if (cap?.isNativePlatform?.()) {
+    const isAndroidWebView = /;\s*wv\b/i.test(navigator.userAgent || '');
+    if (cap?.isNativePlatform?.() || isAndroidWebView) {
       setIsNativeApp(true);
     }
   }, []);

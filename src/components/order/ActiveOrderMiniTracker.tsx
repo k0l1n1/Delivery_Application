@@ -137,7 +137,13 @@ export default function ActiveOrderMiniTracker() {
   };
 
   return (
-    <div className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-5 sm:w-[368px] z-40 pointer-events-none pb-[env(safe-area-inset-bottom)]">
+    <div
+      style={{
+        paddingBottom:
+          'max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))',
+      }}
+      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-5 sm:w-[368px] z-40 pointer-events-none"
+    >
       <Link
         href={`/orders/${activeOrder.order_number}`}
         onClick={handlePress}

@@ -8,12 +8,20 @@ const config: CapacitorConfig = {
   appId: 'com.noirdelivery.app',
   appName: 'Millet Delivary',
   webDir: 'capacitor-www',
+  backgroundColor: '#FAF8F3',
   server: {
     url: serverUrl,
     cleartext: isHttp,
   },
   android: {
     allowMixedContent: isHttp,
+  },
+  plugins: {
+    SystemBars: {
+      insetsHandling: 'css',
+      style: 'LIGHT',
+      initialViewportFitValueHint: 'cover',
+    },
   },
 };
 
