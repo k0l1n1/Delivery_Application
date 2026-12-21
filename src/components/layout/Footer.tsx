@@ -1,11 +1,20 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useMenu } from '@/lib/store/menu-store';
 
 export default function Footer() {
   const { siteSettings } = useMenu();
+  const [isNativeApp, setIsNativeApp] = useState(false);
+
+  useEffect(() => {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+      .Capacitor;
+    if (cap?.isNativePlatform?.()) {
+      setIsNativeApp(true);
+    }
+  }, []);
   return (
     <footer
       id="about"
@@ -83,15 +92,17 @@ export default function Footer() {
                   Checkout
                 </Link>
               </li>
-              <li>
-                <a
-                  href="/downloads/noir-delivery.apk"
-                  download="noir-delivery.apk"
-                  className="hover:text-black dark:hover:text-white transition-colors inline-flex items-center gap-1.5"
-                >
-                  Download Android App
-                </a>
-              </li>
+              {!isNativeApp && (
+                <li>
+                  <a
+                    href="/downloads/noir-delivery.apk"
+                    download="noir-delivery.apk"
+                    className="hover:text-black dark:hover:text-white transition-colors inline-flex items-center gap-1.5"
+                  >
+                    Download Android App
+                  </a>
+                </li>
+              )}
             </ul>
           </div>
 
