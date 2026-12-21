@@ -9,6 +9,7 @@ const config: CapacitorConfig = {
   appName: 'Millet Delivary',
   webDir: 'capacitor-www',
   backgroundColor: '#FAF8F3',
+  appendUserAgent: 'MilletDelivaryApp/2',
   server: {
     url: serverUrl,
     cleartext: isHttp,

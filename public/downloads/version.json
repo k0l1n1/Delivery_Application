@@ -1,0 +1,7 @@
+{
+  "versionCode": 2,
+  "versionName": "1.1",
+  "downloadUrl": "https://delivery-application-omega.vercel.app/downloads/noir-delivery.apk",
+  "legacyDownloadUrl": "https://raw.githubusercontent.com/k0l1n1/Delivery_Application/main/public/downloads/noir-delivery.apk",
+  "notes": "Improved header spacing, Android back navigation, and live cart sync."
+}

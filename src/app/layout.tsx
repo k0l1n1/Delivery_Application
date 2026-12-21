@@ -7,6 +7,7 @@ import { CartProvider } from '@/lib/store/cart-store';
 import { OrderProvider } from '@/lib/store/order-store';
 import { MenuProvider } from '@/lib/store/menu-store';
 import Navbar from '@/components/layout/Navbar';
+import AppUpdateBanner from '@/components/app/AppUpdateBanner';
 import Footer from '@/components/layout/Footer';
 import ActiveOrderMiniTracker from '@/components/order/ActiveOrderMiniTracker';
 
@@ -61,6 +62,7 @@ export default function RootLayout({
               <CartProvider>
                 <OrderProvider>
                   <Navbar />
+                  <AppUpdateBanner />
                   <main id="main-content" className="flex-1 w-full overflow-x-clip">
                     {children}
                   </main>
