@@ -83,6 +83,15 @@ export default function Footer() {
                   Checkout
                 </Link>
               </li>
+              <li>
+                <a
+                  href="/downloads/noir-delivery.apk"
+                  download="noir-delivery.apk"
+                  className="hover:text-black dark:hover:text-white transition-colors inline-flex items-center gap-1.5"
+                >
+                  Download Android App
+                </a>
+              </li>
             </ul>
           </div>
 
