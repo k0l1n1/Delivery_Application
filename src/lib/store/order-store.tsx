@@ -1,227 +1,190 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { Order, OrderStatus } from '@/types/database';
-import { useAuth } from '@/lib/store/auth-context';
+import type { Order, OrderStatus } from '@/types/database';
+import { useAuth } from './auth-context';
 
-interface OrderContextType {
+type Checkout = Omit<Order, 'id' | 'created_at' | 'updated_at' | 'order_number'>;
+interface Feed {
   orders: Order[];
-  isLoaded: boolean;
-  createOrder: (
-    orderData: Omit<Order, 'id' | 'created_at' | 'updated_at'>,
-    options?: { couponCode?: string }
-  ) => Promise<Order>;
-  getOrderById: (orderId: string) => Order | undefined;
-  updateOrderStatus: (orderId: string, newStatus: OrderStatus) => void;
-  cancelOrder: (orderId: string) => void;
+  outlets: string[];
+  partner: { id: string; is_available: boolean } | null;
 }
-
+interface OrderContextType extends Feed {
+  isLoaded: boolean;
+  createOrder: (order: Checkout, options?: { couponCode?: string }) => Promise<Order>;
+  getOrderById: (id: string) => Order | undefined;
+  updateOrderStatus: (
+    id: string,
+    status: OrderStatus,
+    code?: string,
+    reason?: string,
+  ) => Promise<boolean>;
+  setAvailability: (available: boolean) => Promise<boolean>;
+  cancelOrder: (id: string) => Promise<boolean>;
+}
+const empty: Feed = { orders: [], outlets: [], partner: null };
 const OrderContext = createContext<OrderContextType | undefined>(undefined);
 
+async function post(payload: object) {
+  const response = await fetch('/api/orders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const json = await response.json();
+  if (!response.ok) throw new Error(json.error || 'Could not save order.');
+  return json;
+}
 export function OrderProvider({ children }: { children: React.ReactNode }) {
-  const { user, isLoading: authLoading } = useAuth();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [isLoaded, setIsLoaded] = useState<boolean>(false);
-  const lastMutationAtRef = useRef<number>(0);
+  const { user, isLoading } = useAuth();
+  return (
+    <OrderSession key={user?.id + ':' + user?.role} active={!!user && !isLoading}>
+      {children}
+    </OrderSession>
+  );
+}
 
-  const fetchLatestOrders = useCallback(() => {
-    if (!user) return;
-    const startedAt = Date.now();
-    fetch('/api/orders', { cache: 'no-store' })
-      .then(async (res) => {
-        if (res.status === 401 || res.status === 403) {
-          return { unauthorized: true, orders: [] as Order[] };
-        }
-        if (!res.ok) return null;
-        return res.json();
-      })
-      .then((json) => {
-        if (!json) return;
-        if (lastMutationAtRef.current > startedAt) return;
-        if (json.unauthorized) {
-          setOrders([]);
-          try {
-            localStorage.removeItem('millet_orders');
-          } catch {}
-          return;
-        }
-        if (Array.isArray(json.orders)) {
-          setOrders(json.orders);
-          try {
-            localStorage.setItem('millet_orders', JSON.stringify(json.orders));
-          } catch {
-            // ignore
-          }
-        }
-      })
-      .catch(() => {});
-  }, [user]);
-
-  // Load orders only for authenticated user & keep synced across tabs/devices
-  useEffect(() => {
-    if (authLoading) return;
-
-    if (!user) {
-      setOrders([]);
-      try {
-        localStorage.removeItem('millet_orders');
-      } catch {}
-      setIsLoaded(true);
-      return;
-    }
-
+function OrderSession({ children, active }: { children: React.ReactNode; active: boolean }) {
+  const [feed, setFeed] = useState(empty);
+  const [isLoaded, setLoaded] = useState(!active);
+  const [failure, setFailure] = useState('');
+  const [notice, setNotice] = useState('');
+  const version = useRef(0);
+  const sending = useRef(false);
+  const refresh = useCallback(async () => {
+    if (!active) return;
+    const sequence = ++version.current;
     try {
-      const savedOrders = localStorage.getItem('millet_orders');
-      if (savedOrders) {
-        const parsedRaw = JSON.parse(savedOrders);
-        const parsed = Array.isArray(parsedRaw) ? (parsedRaw as Order[]) : [];
-        const scoped =
-          user.role === 'customer'
-            ? parsed.filter((o) => o && o.user_id === user.id)
-            : parsed.filter(Boolean);
-        setOrders(scoped);
-      } else {
-        setOrders([]);
+      const response = await fetch('/api/orders', { cache: 'no-store' });
+      const result = await response.json();
+      if (sequence !== version.current) return;
+      if (!response.ok || !Array.isArray(result.orders)) {
+        if ([401, 403].includes(response.status)) setFeed(empty);
+        throw new Error(result.error || 'Orders unavailable.');
       }
-    } catch {
-      setOrders([]);
+      setFeed(result);
+      setFailure('');
+    } catch (err) {
+      if (sequence === version.current)
+        setFailure(err instanceof Error ? err.message : 'Orders unavailable.');
     } finally {
-      setIsLoaded(true);
+      if (sequence === version.current) setLoaded(true);
     }
-
-    fetchLatestOrders();
-
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'millet_orders' && e.newValue) {
-        try {
-          const parsedRaw = JSON.parse(e.newValue);
-          const parsed = Array.isArray(parsedRaw) ? (parsedRaw as Order[]) : [];
-          const scoped =
-            user.role === 'customer'
-              ? parsed.filter((o) => o && o.user_id === user.id)
-              : parsed.filter(Boolean);
-          setOrders(scoped);
-        } catch {
-          // ignore
-        }
-      }
-    };
-
-    const handleVisibilityOrFocus = () => {
-      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        fetchLatestOrders();
-      }
-    };
-
-    window.addEventListener('storage', handleStorage);
-    window.addEventListener('focus', handleVisibilityOrFocus);
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-
-    const interval = setInterval(() => {
-      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        fetchLatestOrders();
-      }
-    }, 8000);
-
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      window.removeEventListener('focus', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-      clearInterval(interval);
-    };
-  }, [authLoading, user, fetchLatestOrders]);
-
-  // Save orders to localStorage
-  const saveOrders = (updated: Order[]) => {
-    lastMutationAtRef.current = Date.now();
-    setOrders(updated);
+  }, [active]);
+  useEffect(() => {
     try {
-      localStorage.setItem('millet_orders', JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-  };
-
-  const createOrder = async (
-    orderData: Omit<Order, 'id' | 'created_at' | 'updated_at'>,
-    options?: { couponCode?: string }
-  ): Promise<Order> => {
-    const newOrder: Order = {
-      ...orderData,
-      id: `order-${Date.now()}`,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      localStorage.removeItem('millet_orders');
+    } catch {}
+    if (!active) return;
+    void refresh();
+    const update = () => {
+      if (!document.hidden) void refresh();
     };
+    const timer = setInterval(update, 8000);
+    window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', update);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [active, refresh]);
 
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'create',
-        order: newOrder,
-        couponCode: options?.couponCode,
-      }),
-    });
-
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(json?.error || 'Could not place order.');
+  async function createOrder(order: Checkout, options?: { couponCode?: string }) {
+    if (sending.current) throw new Error('Order already in progress.');
+    sending.current = true;
+    try {
+      // Keep the retry key across reloads. Ignore presentation fields and temporary line IDs.
+      const items = order.items.map(({ food_item_id, quantity, selected_customizations }) => ({
+        food_item_id,
+        quantity,
+        selected_customizations,
+      }));
+      const body = { ...order, items };
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(JSON.stringify([body, options])),
+      );
+      const key = 'millet_request_' + Array.from(new Uint8Array(digest)).join('-');
+      const requestId = sessionStorage.getItem(key) || crypto.randomUUID();
+      sessionStorage.setItem(key, requestId);
+      const json = await post({ action: 'create', requestId, order: body, ...options });
+      const saved: Order = json.order;
+      if (
+        !saved?.id ||
+        !saved.order_number ||
+        !saved.items?.length ||
+        saved.user_id !== order.user_id
+      )
+        throw new Error('Order not confirmed. Retry with the same bag.');
+      version.current++;
+      setFeed((prev) => ({
+        ...prev,
+        orders: [saved, ...prev.orders.filter((item) => item.id !== saved.id)],
+      }));
+      setLoaded(true);
+      sessionStorage.removeItem(key);
+      return saved;
+    } finally {
+      sending.current = false;
     }
+  }
 
-    const finalOrder: Order = json?.order ? { ...newOrder, ...json.order } : newOrder;
-    saveOrders([finalOrder, ...orders]);
-    return finalOrder;
-  };
-
-  const getOrderById = (orderId: string): Order | undefined => {
-    return orders.find((o) => o.id === orderId || o.order_number === orderId);
-  };
-
-  const updateOrderStatus = (orderId: string, newStatus: OrderStatus) => {
-    const updated = orders.map((o) => {
-      if (o.id === orderId || o.order_number === orderId) {
-        return {
-          ...o,
-          status: newStatus,
-          updated_at: new Date().toISOString(),
-          delivered_at: newStatus === 'delivered' ? new Date().toISOString() : o.delivered_at,
-        };
-      }
-      return o;
-    });
-    saveOrders(updated);
-
-    fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'updateStatus', orderId, status: newStatus }),
-    }).catch(() => {});
-  };
-
-  const cancelOrder = (orderId: string) => {
-    updateOrderStatus(orderId, 'cancelled');
-  };
-
+  async function mutate(payload: object) {
+    try {
+      const result = await post(payload);
+      if (!result.updated) throw new Error('Change not confirmed.');
+      setNotice('');
+      return true;
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Change failed.');
+      return false;
+    } finally {
+      await refresh();
+    }
+  }
+  const updateOrderStatus: OrderContextType['updateOrderStatus'] = (
+    orderId,
+    status,
+    code,
+    reason,
+  ) => mutate({ action: 'updateStatus', orderId, status, code, reason });
   return (
     <OrderContext.Provider
       value={{
-        orders,
+        ...feed,
         isLoaded,
         createOrder,
-        getOrderById,
         updateOrderStatus,
-        cancelOrder,
+        getOrderById: (id) => feed.orders.find((o) => o.id === id || o.order_number === id),
+        setAvailability: (available) => mutate({ action: 'availability', available }),
+        cancelOrder: (id) => updateOrderStatus(id, 'cancelled'),
       }}
     >
+      {(failure || notice) && (
+        <div
+          role="alert"
+          className="fixed top-20 inset-x-4 mx-auto max-w-md z-[150] rounded-xl bg-red-950 p-4 text-white shadow-lg"
+        >
+          {notice || failure}
+          <button
+            className="ml-4 underline"
+            onClick={() => {
+              setNotice('');
+              void refresh();
+            }}
+          >
+            {notice ? 'Dismiss' : 'Retry'}
+          </button>
+        </div>
+      )}
       {children}
     </OrderContext.Provider>
   );
 }
-
 export function useOrders() {
   const context = useContext(OrderContext);
-  if (!context) {
-    throw new Error('useOrders must be used within an OrderProvider');
-  }
+  if (!context) throw new Error('Missing OrderProvider');
   return context;
 }

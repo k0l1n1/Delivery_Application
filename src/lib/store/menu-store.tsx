@@ -40,7 +40,7 @@ interface MenuContextType {
   addMenuItem: (item: Omit<FoodItem, 'id' | 'slug'> & { restaurant_id?: string }) => void;
   updateMenuItem: (id: string, updates: Partial<FoodItem>) => void;
   deleteMenuItem: (id: string) => void;
-  decrementStock: (orderedItems: { food_item_id: string; quantity: number }[]) => void;
+  refreshMenu: () => Promise<void>;
   updateOutlet: (id: string, updates: Partial<Restaurant>) => void;
   addOutlet: (outlet: {
     name: string;
@@ -83,14 +83,14 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         { data: restData },
         { data: itemData },
         { data: catData },
-        { data: stockCustData },
+        { data: customizations },
         { data: couponData },
         settingsRes,
       ] = await Promise.all([
         client.from('restaurants').select('*').order('created_at', { ascending: true }),
         client.from('food_items').select('*').order('created_at', { ascending: false }),
         client.from('food_categories').select('id, name, slug'),
-        client.from('food_customizations').select('food_item_id, options').eq('name', '__stock__'),
+        client.from('food_customizations').select('*').neq('name','__stock__'),
         client.from('coupons').select('*').order('created_at', { ascending: false }),
         fetch('/api/admin/settings', { cache: 'no-store' })
           .then((r) => (r.ok ? r.json() : null))
@@ -117,29 +117,18 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
           .map((c: { id: string; name: string }) => [c.id, c.name])
       );
 
-      if (restData && restData.length > 0) {
-        const stockMap = new Map<string, number | null>();
-        (stockCustData || []).forEach(
-          (sc: { food_item_id: string; options?: { stock_count?: number }[] }) => {
-            const val = sc.options?.[0]?.stock_count;
-            if (val !== undefined) stockMap.set(sc.food_item_id, val);
-          }
-        );
-
+      if (restData && itemData && customizations) {
         const hydrated: Restaurant[] = restData.map((r: Restaurant) => ({
           ...r,
           items: (itemData || [])
             .filter((item: FoodItem) => item.restaurant_id === r.id)
             .map((item: FoodItem) => {
-              const stockCount =
-                item.stock_count !== undefined
-                  ? item.stock_count
-                  : stockMap.has(item.id)
-                  ? stockMap.get(item.id)!
-                  : null;
+              const stockCount = item.stock_count;
               return {
                 ...item,
-                stock_count: stockCount,
+                customizations: customizations.filter(group=>group.food_item_id===item.id).map(group=>({
+                  ...group,options:group.options.map((option:{price?:number;price_in_paise?:number})=>({...option,price_in_paise:option.price_in_paise??option.price??0}))
+                })),
                 is_available:
                   stockCount !== undefined && stockCount !== null && stockCount <= 0
                     ? false
@@ -269,10 +258,12 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ table, action, id, payload }),
       });
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error('Menu update failed');
       const json = await res.json();
       return json.data ?? null;
     } catch {
+      await fetchLatestFromBackend();
+      window.alert('Menu change could not be saved. Please check and retry.');
       return null;
     }
   };
@@ -319,21 +310,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateMenuItem = (id: string, updates: Partial<FoodItem>) => {
-    let resolvedUpdates: Partial<FoodItem> = { ...updates };
-    const currentItem = restaurants.flatMap((r) => r.items || []).find((i) => i.id === id);
-
-    // If re-enabling availability when stock_count was depleted to 0, restore unlimited stock so customer view updates
-    if (
-      resolvedUpdates.is_available === true &&
-      resolvedUpdates.stock_count === undefined &&
-      currentItem &&
-      currentItem.stock_count !== undefined &&
-      currentItem.stock_count !== null &&
-      currentItem.stock_count <= 0
-    ) {
-      resolvedUpdates = { ...resolvedUpdates, stock_count: null };
-    }
-
+    const resolvedUpdates=updates;
     const updated = restaurants.map((r) => ({
       ...r,
       items: (r.items || []).map((item) =>
@@ -353,28 +330,6 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     persistRestaurants(updated);
 
     syncAdminDb('food_items', 'delete', id);
-  };
-
-  const decrementStock = (orderedItems: { food_item_id: string; quantity: number }[]) => {
-    const qtyMap = new Map<string, number>();
-    for (const oi of orderedItems) {
-      qtyMap.set(oi.food_item_id, (qtyMap.get(oi.food_item_id) || 0) + oi.quantity);
-    }
-
-    const updated = restaurants.map((r) => ({
-      ...r,
-      items: (r.items || []).map((item) => {
-        const dec = qtyMap.get(item.id);
-        if (!dec || item.stock_count === undefined || item.stock_count === null) {
-          return item;
-        }
-        const nextCount = Math.max(0, item.stock_count - dec);
-        const nextAvailable = nextCount > 0 ? item.is_available : false;
-        return { ...item, stock_count: nextCount, is_available: nextAvailable };
-      }),
-    }));
-
-    persistRestaurants(updated);
   };
 
   const updateOutlet = (id: string, updates: Partial<Restaurant>) => {
@@ -573,7 +528,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
         addMenuItem,
         updateMenuItem,
         deleteMenuItem,
-        decrementStock,
+        refreshMenu: fetchLatestFromBackend,
         updateOutlet,
         addOutlet,
         deleteOutlet,

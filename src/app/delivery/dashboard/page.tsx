@@ -22,17 +22,13 @@ import {
 export default function DeliveryDashboard() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
-  const { orders, updateOrderStatus } = useOrders();
+  const { orders, updateOrderStatus, partner, setAvailability } = useOrders();
   const { siteSettings } = useMenu();
   const courierPhone = siteSettings.courierPhone || '9447258432';
 
-  const [isAvailable, setIsAvailableState] = useState(true);
+  const isAvailable = partner?.is_available ?? false;
+  const [codes,setCodes] = useState<Record<string,string>>({});
   const [activeTab, setActiveTabState] = useState<'deliveries' | 'earnings'>('deliveries');
-
-  const setIsAvailable = (val: boolean) => {
-    setIsAvailableState(val);
-    writeSessionState('millet_delivery_state', { activeTab, isAvailable: val });
-  };
 
   const setActiveTab = (tab: 'deliveries' | 'earnings') => {
     setActiveTabState(tab);
@@ -46,9 +42,6 @@ export default function DeliveryDashboard() {
       activeTab?: 'deliveries' | 'earnings';
       isAvailable?: boolean;
     }>('millet_delivery_state', {});
-    if (typeof saved.isAvailable === 'boolean') {
-      setIsAvailableState(saved.isAvailable);
-    }
     const syncFromUrl = (isInitial = false) => {
       const urlTab = new URLSearchParams(window.location.search).get('tab');
       if (urlTab === 'deliveries' || urlTab === 'earnings') {
@@ -66,7 +59,7 @@ export default function DeliveryDashboard() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const canAccessDelivery = user?.role === 'delivery_partner' || user?.role === 'admin';
+  const canAccessDelivery = user?.role === 'delivery_partner';
 
   useEffect(() => {
     if (!isLoading && !canAccessDelivery) {
@@ -98,7 +91,7 @@ export default function DeliveryDashboard() {
   );
   const completedOrders = orders.filter((o) => !isPickupOrder(o) && o.status === 'delivered');
 
-  const totalEarnings = completedOrders.length * 1500; // ₹15 per delivery payout
+  const totalEarnings = completedOrders.reduce((sum,o) => sum + (o.courier_fee ?? 0), 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -134,7 +127,7 @@ export default function DeliveryDashboard() {
             {isAvailable ? 'Courier Active' : 'Off-Duty'}
           </span>
           <button
-            onClick={() => setIsAvailable(!isAvailable)}
+            onClick={() => setAvailability(!isAvailable)}
             className={`w-12 h-6 rounded-full transition-colors relative p-0.5 ${
               isAvailable ? 'bg-black' : 'bg-noir-300'
             }`}
@@ -215,7 +208,7 @@ export default function DeliveryDashboard() {
                       Step 1: Pick Up Location
                     </span>
                     <p className="font-bold text-black">{order.restaurant_name}</p>
-                    <p className="text-noir-600">Student Activity Center (SAC) Kitchen</p>
+                    <p className="text-noir-600">{order.restaurant_address}</p>
                   </div>
 
                   {/* Drop-off */}
@@ -230,11 +223,11 @@ export default function DeliveryDashboard() {
                     </p>
                     <p className="font-semibold text-black">{order.delivery_address.building_name}</p>
                     <p className="text-noir-500 font-mono">
-                      Recipient: {order.customer_name} ({order.student_roll_no || 'Campus Member'})
+                      {order.status === 'ready' ? 'Claim to see recipient details' : order.customer_name}
                     </p>
                     {order.customer_phone && (
                       <p className="text-noir-600 font-mono">
-                        Phone: {order.customer_phone}
+                        Phone: <a className="underline" href={`tel:${order.customer_phone}`}>{order.customer_phone}</a>
                         {order.alternate_phone ? ` • Alt: ${order.alternate_phone}` : ''}
                       </p>
                     )}
@@ -254,18 +247,26 @@ export default function DeliveryDashboard() {
                       className="flex-1 py-3 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold tracking-wide transition-colors flex items-center justify-center gap-2"
                     >
                       <Package className="w-4 h-4" />
-                      <span>Pick Up Thermal Box & Start Delivery</span>
+                      <span>Claim and start delivery</span>
                     </button>
                   )}
 
                   {order.status === 'out_for_delivery' && (
-                    <button
-                      onClick={() => updateOrderStatus(order.id, 'delivered')}
+                    <form className="flex flex-wrap gap-3 w-full" onSubmit={async e=>{
+                      e.preventDefault();
+                      if(await updateOrderStatus(order.id,'delivered',codes[order.id])){
+                        setCodes(old=>({...old,[order.id]:''}));
+                      }
+                    }}>
+                    <input aria-label="Customer handover code" inputMode="numeric" pattern="[0-9]{6}" required
+                      className="border rounded-lg px-3 py-2 w-40" placeholder="6-digit code" maxLength={6}
+                      value={codes[order.id]||''} onChange={e=>setCodes({...codes,[order.id]:e.target.value})}/>
+                    <button type="submit"
                       className="flex-1 py-3 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold tracking-wide transition-colors flex items-center justify-center gap-2"
                     >
                       <CheckCircle className="w-4 h-4" />
-                      <span>Confirm Handover at Destination</span>
-                    </button>
+                      <span>Confirm handover</span>
+                    </button></form>
                   )}
                 </div>
               </div>
@@ -296,8 +297,8 @@ export default function DeliveryDashboard() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="font-mono font-bold text-emerald-600">+₹15.00</span>
-                  <p className="text-[10px] text-noir-400 font-mono">{formatDate(o.updated_at)}</p>
+                  <span className="font-mono font-bold text-emerald-600">+{formatCurrency(o.courier_fee ?? 0)}</span>
+                  <p className="text-[10px] text-noir-400 font-mono">{formatDate(o.delivered_at || o.created_at)}</p>
                 </div>
               </div>
             ))}

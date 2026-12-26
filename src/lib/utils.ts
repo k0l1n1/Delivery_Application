@@ -158,7 +158,7 @@ export function getOrderStages(
     { key: 'placed', label: 'Order Sent to Kitchen', desc: 'Ticket received by kitchen staff' },
     { key: 'confirmed', label: 'Kitchen Confirmed', desc: 'Cooking station preparing ingredients' },
     { key: 'preparing', label: 'Cooking & Thermal Packing', desc: 'Wholesome meal packed fresh' },
-    { key: 'ready', label: 'Assigned to Cafe Courier', desc: 'Handed over to delivery courier' },
+    { key: 'ready', label: 'Ready for collection', desc: 'Waiting for a courier to collect your order' },
     { key: 'out_for_delivery', label: 'Courier on the Way', desc: 'Approaching your building' },
     { key: 'delivered', label: 'Delivered to Doorstep', desc: 'Handed over at your desk / door' },
   ];

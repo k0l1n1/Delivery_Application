@@ -7,7 +7,7 @@ import { useCart } from '@/lib/store/cart-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
 import { useMenu } from '@/lib/store/menu-store';
-import { formatCurrency, generateOrderNumber, validatePhoneNumber, updateUrlParams } from '@/lib/utils';
+import { formatCurrency, validatePhoneNumber, updateUrlParams } from '@/lib/utils';
 import {
   readSessionState,
   usePreserveScroll,
@@ -40,7 +40,7 @@ export default function CheckoutPage() {
   } = useCart();
   const { addresses, setSingleAddress, user, isLoading: authLoading } = useAuth();
   const { createOrder } = useOrders();
-  const { restaurants, siteSettings, decrementStock, getDeliveryFeeForLocation } = useMenu();
+  const { restaurants, siteSettings, refreshMenu, getDeliveryFeeForLocation } = useMenu();
   const deliveryLocations = siteSettings.deliveryLocations;
   const liveRestaurant = restaurants.find((r) => r.id === restaurantId);
 
@@ -327,10 +327,9 @@ export default function CheckoutPage() {
   };
 
   const completeAndRedirectOrder = async () => {
-    const orderNumber = generateOrderNumber();
+
     const order = await createOrder(
       {
-        order_number: orderNumber,
         user_id: user?.id || 'guest-user',
         customer_name: customerName || user?.full_name || 'Customer',
         customer_phone: customerPhone || user?.phone || '',
@@ -374,20 +373,14 @@ export default function CheckoutPage() {
       }
     );
 
-    decrementStock(
-      items.map((item) => ({
-        food_item_id: item.food_item_id,
-        quantity: item.quantity,
-      }))
-    );
-
+    void refreshMenu();
     try {
       sessionStorage.removeItem('millet_checkout_draft');
     } catch {
       // ignore
     }
     clearCart();
-    router.push(`/orders/${order.order_number}`);
+    router.replace(`/orders/${order.order_number}`);
   };
 
   return (

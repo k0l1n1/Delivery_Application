@@ -1,3 +1,4 @@
+import { currentRole } from '@/lib/server/staff';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getSessionFromRequest } from '@/lib/server/session';
@@ -10,8 +11,6 @@ function getAdminClient() {
   return createClient(url, serviceKey);
 }
 
-const SETTINGS_SLUG = '__site_settings__';
-
 export async function GET() {
   const supabase = getAdminClient();
   if (!supabase) {
@@ -20,17 +19,12 @@ export async function GET() {
 
   try {
     const { data, error } = await supabase
-      .from('food_categories')
-      .select('description')
-      .eq('slug', SETTINGS_SLUG)
+      .from('app_settings')
+      .select('settings')
+      .eq('id', true)
       .maybeSingle();
-
-    if (error || !data?.description) {
-      return NextResponse.json({ settings: null });
-    }
-
-    const parsed = JSON.parse(data.description);
-    return NextResponse.json({ settings: parsed });
+    if (error) return NextResponse.json({ error: 'Could not read settings.' }, { status: 503 });
+    return NextResponse.json({ settings: data?.settings ?? null });
   } catch {
     return NextResponse.json({ settings: null });
   }
@@ -53,22 +47,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Supabase not configured' }, { status: 500 });
   }
 
+  if (!(await currentRole(supabase, session)))
+    return NextResponse.json({ error: 'Account unavailable.' }, { status: 403 });
   try {
     const { settings } = await req.json();
     if (!settings || typeof settings !== 'object') {
       return NextResponse.json({ error: 'Invalid settings payload' }, { status: 400 });
     }
 
-    const { error } = await supabase.from('food_categories').upsert(
-      {
-        name: SETTINGS_SLUG,
-        slug: SETTINGS_SLUG,
-        description: JSON.stringify(settings),
-        is_active: false,
-      },
-      { onConflict: 'slug' }
-    );
-
+    const { error } = await supabase.from('app_settings').upsert({ id: true, settings });
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
@@ -77,7 +64,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Server error' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

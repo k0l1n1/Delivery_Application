@@ -50,6 +50,16 @@ import {
 
 type AdminTab = 'overview' | 'menu' | 'canteens' | 'locations' | 'coupons' | 'orders' | 'storefront';
 
+function adminStages(pickup:boolean,status:OrderStatus,name:string) {
+  const stages=getOrderStages(pickup,name);
+  const current=stages.findIndex(stage=>stage.key===status);
+  const result=stages.filter((stage,i)=>i===current ||
+    (i===current+1 && current>=0 && (pickup || i<=3)));
+  if(status==='out_for_delivery')result.push({key:'ready',label:'Return to courier queue',desc:''});
+  if(status!=='delivered' && status!=='out_for_delivery')result.push({key:'cancelled',label:status==='cancelled'?'Cancelled':'Cancel order',desc:''});
+  return result;
+}
+
 export default function AdminDashboard() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
@@ -1197,7 +1207,7 @@ export default function AdminDashboard() {
                 {orders.map((o) => {
                   const pickup = isPickupOrder(o);
                   const isCompleted = o.status === 'delivered';
-                  const rowStages = getOrderStages(pickup, o.restaurant_name);
+                  const rowStages = adminStages(pickup, o.status, o.restaurant_name);
                   const selectValue =
                     pickup && o.status === 'out_for_delivery' ? 'ready' : o.status;
                   return (
@@ -1280,7 +1290,7 @@ export default function AdminDashboard() {
                     {orders.map((o) => {
                       const pickup = isPickupOrder(o);
                       const isCompleted = o.status === 'delivered';
-                      const rowStages = getOrderStages(pickup, o.restaurant_name);
+                      const rowStages = adminStages(pickup, o.status, o.restaurant_name);
                       const selectValue =
                         pickup && o.status === 'out_for_delivery' ? 'ready' : o.status;
                       return (

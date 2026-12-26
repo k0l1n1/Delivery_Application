@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useOrders } from '@/lib/store/order-store';
@@ -8,14 +8,11 @@ import { useAuth } from '@/lib/store/auth-context';
 import { useMenu } from '@/lib/store/menu-store';
 import { formatCurrency, formatDate, getOrderStages, isPickupOrder } from '@/lib/utils';
 import { usePreserveScroll } from '@/lib/hooks/use-preserve-scroll';
-import { OrderStatus } from '@/types/database';
 import {
   Check,
   Building2,
   Bike,
   Store,
-  Play,
-  RotateCcw,
   ChevronLeft,
   Clock,
   Phone,
@@ -31,14 +28,8 @@ export default function OrderTrackingPage() {
   const { siteSettings } = useMenu();
   const courierPhone = siteSettings.courierPhone || '9447258432';
 
-  const [order, setOrder] = useState(() => getOrderById(orderId));
-
+  const order = getOrderById(orderId);
   usePreserveScroll(!!order);
-
-  useEffect(() => {
-    const found = getOrderById(orderId);
-    setOrder(found);
-  }, [orderId, getOrderById]);
 
   if (!order) {
     if (authLoading || !ordersLoaded) {
@@ -93,19 +84,6 @@ export default function OrderTrackingPage() {
 
   const isDelivered = order.status === 'delivered';
   const isCancelled = order.status === 'cancelled';
-
-  const handleAdvanceStage = () => {
-    if (currentStageIndex >= 0 && currentStageIndex < stages.length - 1) {
-      const nextStage = stages[currentStageIndex + 1].key;
-      updateOrderStatus(order.id, nextStage);
-      setOrder((prev) => (prev ? { ...prev, status: nextStage } : prev));
-    }
-  };
-
-  const handleResetStage = () => {
-    updateOrderStatus(order.id, 'placed');
-    setOrder((prev) => (prev ? { ...prev, status: 'placed' } : prev));
-  };
 
   const currentStage = stages[currentStageIndex];
 
@@ -203,40 +181,16 @@ export default function OrderTrackingPage() {
             </div>
           </div>
 
-          {role !== 'customer' && (
-            <div className="flex flex-wrap items-center gap-2 bg-[#FAF8F3] p-2 rounded-2xl border border-[#E8E2D5]">
-              <select
-                aria-label="Update order stage"
-                value={isPickup && order.status === 'out_for_delivery' ? 'ready' : order.status}
-                onChange={(e) => {
-                  const nextStage = e.target.value as OrderStatus;
-                  updateOrderStatus(order.id, nextStage);
-                  setOrder((prev) => (prev ? { ...prev, status: nextStage } : prev));
-                }}
-                className="px-2.5 py-1.5 rounded-xl border border-[#E8E2D5] bg-white text-xs font-medium text-[#1A1714]"
-              >
-                {stages.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                onClick={handleAdvanceStage}
-                disabled={isDelivered}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F5C443] text-[#1A1714] hover:bg-[#EAB32E] disabled:opacity-40 text-xs font-semibold transition-colors"
-              >
-                <Play className="w-3 h-3 fill-current" />
-                <span>Advance</span>
-              </button>
-              <button
-                onClick={handleResetStage}
-                title="Reset to placed status"
-                aria-label="Reset order stage"
-                className="p-1.5 rounded-xl hover:bg-[#E8E2D5] text-[#5E5850] transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
+          {role === 'customer' && order.status === 'placed' && (
+            <button className="rounded-full border border-red-200 px-4 py-2 text-sm text-red-800"
+              onClick={() => { if(window.confirm('Cancel this order before the kitchen accepts it?')) void updateOrderStatus(order.id,'cancelled'); }}>
+              Cancel order
+            </button>
+          )}
+          {order.handover_code && order.status === 'out_for_delivery' && (
+            <div className="rounded-xl bg-amber-50 p-4 text-sm">
+              Handover code <strong className="tracking-widest">{order.handover_code}</strong>
+              <p>Share only when you receive your food.</p>
             </div>
           )}
         </div>

@@ -184,6 +184,8 @@ export interface Order {
   restaurant_name: string;
   restaurant_address?: string;
   restaurant_cover?: string;
+  handover_code?: string;
+  courier_fee?: number;
   delivery_partner_id?: string;
   delivery_partner?: DeliveryPartner;
   delivery_address: Address;

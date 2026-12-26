@@ -207,7 +207,7 @@ export default function Navbar() {
                           Kitchen Dashboard
                         </Link>
                       )}
-                      {(user.role === 'delivery_partner' || user.role === 'admin') && (
+                      {user.role === 'delivery_partner' && (
                         <Link
                           href="/delivery/dashboard"
                           onClick={() => setUserDropdownOpen(false)}

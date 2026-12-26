@@ -26,9 +26,10 @@ import {
 export default function RestaurantOwnerDashboard() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
-  const { orders, updateOrderStatus } = useOrders();
-  const { restaurants, addMenuItem, updateMenuItem, deleteMenuItem: removeMenuItem } = useMenu();
+  const { orders, updateOrderStatus, outlets } = useOrders();
+  const { restaurants: catalog, addMenuItem, updateMenuItem, deleteMenuItem: removeMenuItem } = useMenu();
 
+  const restaurants = user?.role === 'admin' ? catalog : catalog.filter(r => outlets.includes(r.id));
   const [selectedOutletId, setSelectedOutletIdState] = useState<string>('');
   const restaurant =
     restaurants.find((r) => r.id === selectedOutletId) || restaurants[0] || MOCK_RESTAURANTS[0];
@@ -114,10 +115,8 @@ export default function RestaurantOwnerDashboard() {
     );
   }
 
-  const restaurantOrders =
-    restaurants.length > 1
-      ? orders.filter((o) => o.restaurant_id === restaurant.id)
-      : orders;
+  if (!restaurants.length) return <p className="py-20 text-center">Waiting for an assigned outlet…</p>;
+  const restaurantOrders = orders.filter(o => o.restaurant_id === restaurant.id);
 
   const toggleItemAvailability = (itemId: string) => {
     const target = items.find((i) => i.id === itemId);
@@ -328,8 +327,15 @@ export default function RestaurantOwnerDashboard() {
                         onClick={() => updateOrderStatus(order.id, 'confirmed')}
                         className="w-full py-2.5 rounded-full bg-black text-white hover:bg-noir-800 text-xs font-semibold transition-colors"
                       >
-                        Accept & Start Cooking
+                        Accept order
                       </button>
+                    )}
+                    {order.status === 'placed' && (
+                      <button className="rounded-full border border-red-200 py-2 text-xs text-red-800"
+                        onClick={() => {
+                          const reason=window.prompt('Why is this order being rejected?');
+                          if(reason?.trim()) void updateOrderStatus(order.id,'cancelled',undefined,reason.trim());
+                        }}>Reject with reason</button>
                     )}
                     {order.status === 'confirmed' && (
                       <button
@@ -356,12 +362,7 @@ export default function RestaurantOwnerDashboard() {
                           Mark Picked Up by Customer
                         </button>
                       ) : (
-                        <button
-                          onClick={() => updateOrderStatus(order.id, 'out_for_delivery')}
-                          className="w-full py-2.5 rounded-full bg-black text-white text-xs font-semibold transition-colors"
-                        >
-                          Handover to Runner
-                        </button>
+                        <span className="text-sm text-center">Awaiting courier pickup</span>
                       )
                     )}
                     {order.status === 'out_for_delivery' && (

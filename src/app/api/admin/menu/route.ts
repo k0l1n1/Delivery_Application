@@ -1,3 +1,4 @@
+import { currentRole, outletIds } from '@/lib/server/staff';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getSessionFromRequest } from '@/lib/server/session';
@@ -37,7 +38,6 @@ const ALLOWED_COLUMNS: Record<string, string[]> = {
     'valid_from',
     'valid_until',
     'usage_limit',
-    'usage_count',
     'is_active',
   ],
   restaurants: [
@@ -90,22 +90,55 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Supabase not configured' }, { status: 500 });
   }
 
+  if (!(await currentRole(supabase, session)))
+    return NextResponse.json({ error: 'Account unavailable.' }, { status: 403 });
   try {
     const { table, action, id, payload } = await req.json();
-    if (session.role !== 'admin' && !(session.role === 'restaurant_owner' && table === 'food_items')) {
+    if (
+      session.role !== 'admin' &&
+      !(session.role === 'restaurant_owner' && table === 'food_items')
+    ) {
       return NextResponse.json({ error: 'Staff authorization required.' }, { status: 403 });
     }
-    if (!ALLOWED_COLUMNS[table]) {
+    if (!Object.hasOwn(ALLOWED_COLUMNS, table)) {
       return NextResponse.json({ error: 'Invalid table' }, { status: 400 });
     }
 
     const rawPayload = (payload || {}) as Record<string, unknown>;
     const cleanPayload = sanitizePayload(table, rawPayload);
 
+    let scoped: string[] | undefined;
+    if (session.role === 'restaurant_owner') {
+      scoped = await outletIds(supabase, session.id);
+      if (
+        !scoped.length ||
+        ((action === 'insert' || cleanPayload.restaurant_id !== undefined) &&
+          !scoped.includes(String(cleanPayload.restaurant_id)))
+      ) {
+        return NextResponse.json({ error: 'Outlet unavailable.' }, { status: 403 });
+      }
+      if (action !== 'insert') {
+        const { data } = await supabase
+          .from('food_items')
+          .select('id')
+          .eq('id', id)
+          .in('restaurant_id', scoped)
+          .maybeSingle();
+        if (!data) return NextResponse.json({ error: 'Item unavailable.' }, { status: 403 });
+      }
+    }
+
     // Resolve category_name -> category_id for food_items
-    if (table === 'food_items' && typeof rawPayload.category_name === 'string' && rawPayload.category_name.trim()) {
+    if (
+      table === 'food_items' &&
+      typeof rawPayload.category_name === 'string' &&
+      rawPayload.category_name.trim()
+    ) {
       const catName = rawPayload.category_name.trim();
-      const catSlug = catName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      const catSlug = catName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
       const { data: existingCat } = await supabase
         .from('food_categories')
         .select('id')
@@ -131,85 +164,29 @@ export async function POST(req: NextRequest) {
       cleanPayload.description = `${cleanPayload.code || 'Promo'} discount`;
     }
 
-    if (action === 'insert') {
-      let { data, error } = await supabase.from(table).insert(cleanPayload).select().single();
-      if (error && error.message?.includes('stock_count')) {
-        const { stock_count: _sc, ...fallbackPayload } = cleanPayload;
-        const retry = await supabase.from(table).insert(fallbackPayload).select().single();
-        data = retry.data;
-        error = retry.error;
-        if (!error && data?.id && table === 'food_items' && rawPayload.stock_count !== undefined && rawPayload.stock_count !== null) {
-          await supabase.from('food_customizations').insert({
-            food_item_id: data.id,
-            name: '__stock__',
-            options: [{ stock_count: rawPayload.stock_count }],
-          });
-        }
-      }
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({
-        data: {
-          ...data,
-          ...(rawPayload.category_name ? { category_name: rawPayload.category_name } : {}),
-          ...(rawPayload.stock_count !== undefined ? { stock_count: rawPayload.stock_count } : {}),
-        },
-      });
+    if (action === 'insert' || action === 'update' || action === 'delete') {
+      if (action !== 'insert' && !id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+      let query =
+        action === 'insert'
+          ? supabase.from(table).insert(cleanPayload)
+          : action === 'update'
+            ? supabase.from(table).update(cleanPayload).eq('id', id)
+            : supabase.from(table).delete().eq('id', id);
+      if (scoped && action !== 'insert') query = query.in('restaurant_id', scoped);
+      const { data, error } = await query.select().single();
+      if (error)
+        return NextResponse.json(
+          { error: 'Menu change failed. Check the item and try again.' },
+          { status: 409 },
+        );
+      return NextResponse.json({ data, deleted: action === 'delete' });
     }
-
-    if (action === 'update') {
-      if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
-      if (Object.keys(cleanPayload).length === 0) {
-        return NextResponse.json({ data: rawPayload });
-      }
-      let { data, error } = await supabase.from(table).update(cleanPayload).eq('id', id).select().single();
-      if (error && error.message?.includes('stock_count')) {
-        const { stock_count: _sc, ...fallbackPayload } = cleanPayload;
-        if (Object.keys(fallbackPayload).length > 0) {
-          const retry = await supabase.from(table).update(fallbackPayload).eq('id', id).select().single();
-          data = retry.data;
-          error = retry.error;
-        } else {
-          const existing = await supabase.from(table).select('*').eq('id', id).single();
-          data = existing.data;
-          error = existing.error;
-        }
-        // Persist stock_count in food_customizations fallback table so all browsers/devices see it
-        if (!error && table === 'food_items' && rawPayload.stock_count !== undefined) {
-          await supabase.from('food_customizations').delete().eq('food_item_id', id).eq('name', '__stock__');
-          if (rawPayload.stock_count !== null) {
-            await supabase.from('food_customizations').insert({
-              food_item_id: id,
-              name: '__stock__',
-              options: [{ stock_count: rawPayload.stock_count }],
-            });
-          }
-        }
-      }
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({
-        data: {
-          ...data,
-          ...(rawPayload.category_name ? { category_name: rawPayload.category_name } : {}),
-          ...(rawPayload.stock_count !== undefined ? { stock_count: rawPayload.stock_count } : {}),
-        },
-      });
-    }
-
-    if (action === 'delete') {
-      if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
-      if (table === 'food_items') {
-        await supabase.from('food_customizations').delete().eq('food_item_id', id).eq('name', '__stock__');
-      }
-      const { error } = await supabase.from(table).delete().eq('id', id);
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({ deleted: true });
-    }
-
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Server error' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
