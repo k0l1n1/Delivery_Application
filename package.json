@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint src",
     "cap:sync": "npx cap sync android",
     "apk:debug": "cd android && gradlew.bat assembleDebug"
   },

@@ -113,9 +113,9 @@ export default function CheckoutPage() {
   // Sync user profile once authenticated
   useEffect(() => {
     if (user && draftRestored) {
-      if (!customerName && user.full_name) setCustomerName(user.full_name);
-      if (!customerPhone && user.phone) setCustomerPhone(user.phone);
-      if (!studentRoll && user.roll_number) setStudentRoll(user.roll_number);
+      setCustomerName(previous => previous || user.full_name || '');
+      setCustomerPhone(previous => previous || user.phone || '');
+      setStudentRoll(previous => previous || user.roll_number || '');
     }
   }, [user, draftRestored]);
 

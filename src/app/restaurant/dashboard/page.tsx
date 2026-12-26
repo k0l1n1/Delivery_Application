@@ -99,6 +99,13 @@ export default function RestaurantOwnerDashboard() {
 
   usePreserveScroll(!isLoading && canAccessKitchen);
 
+  const [isAddItemOpen, setIsAddItemOpen] = useState(false);
+  const [newItemName, setNewItemName] = useState('');
+  const [newItemPrice, setNewItemPrice] = useState('');
+  const [newItemDesc, setNewItemDesc] = useState('');
+  const [newItemVeg, setNewItemVeg] = useState(true);
+  const [newItemCategory, setNewItemCategory] = useState('Snacks');
+
   if (isLoading || !canAccessKitchen) {
     return (
       <div className="max-w-xl mx-auto py-24 px-4 text-center space-y-4">
@@ -106,13 +113,6 @@ export default function RestaurantOwnerDashboard() {
       </div>
     );
   }
-
-  const [isAddItemOpen, setIsAddItemOpen] = useState(false);
-  const [newItemName, setNewItemName] = useState('');
-  const [newItemPrice, setNewItemPrice] = useState('');
-  const [newItemDesc, setNewItemDesc] = useState('');
-  const [newItemVeg, setNewItemVeg] = useState(true);
-  const [newItemCategory, setNewItemCategory] = useState('Snacks');
 
   const restaurantOrders =
     restaurants.length > 1

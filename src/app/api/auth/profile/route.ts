@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { action, email, phone, username, password, name, role = 'customer' } = body;
+    const { action, email, phone, username, password, name } = body;
 
     if (action === 'login') {
       const rateLimited = enforceRateLimit(req, 'auth:login', 15, 10 * 60 * 1000);
@@ -126,12 +126,12 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Password is required.' }, { status: 400 });
       }
 
-      const { error: authError } = await anonClient.auth.signInWithPassword({
+      const { data: identity, error: authError } = await anonClient.auth.signInWithPassword({
         email: data.email,
         password,
       });
 
-      if (authError) {
+      if (authError || identity.user?.id !== data.id) {
         return NextResponse.json(
           { error: 'Incorrect password. Please try again.' },
           { status: 401 }
@@ -179,7 +179,7 @@ export async function POST(req: NextRequest) {
       const { data: existingProfile } = await supabase
         .from('profiles')
         .select('*')
-        .ilike('email', authUser.email)
+        .eq('id', authUser.id)
         .maybeSingle();
 
       if (existingProfile) {
@@ -281,28 +281,8 @@ export async function POST(req: NextRequest) {
         user_metadata: { full_name: name, role: assignedRole },
       });
 
-      let authUserId = authData?.user?.id;
-      if (authErr && authErr.message?.toLowerCase().includes('already')) {
-        // Clean up orphan auth user if no profile exists
-        const { data: { users } } = await supabase.auth.admin.listUsers();
-        const orphan = (users || []).find((u) => u.email === resolvedEmail);
-        if (orphan) {
-          await supabase.auth.admin.deleteUser(orphan.id);
-          const { data: retryData, error: retryErr } = await supabase.auth.admin.createUser({
-            email: resolvedEmail,
-            password,
-            email_confirm: true,
-            user_metadata: { full_name: name, role: assignedRole },
-          });
-          if (retryErr || !retryData.user) {
-            return NextResponse.json(
-              { error: retryErr?.message || 'Could not create auth user.' },
-              { status: 400 }
-            );
-          }
-          authUserId = retryData.user.id;
-        }
-      } else if (authErr || !authUserId) {
+      const authUserId = authData?.user?.id;
+      if (authErr || !authUserId) {
         return NextResponse.json(
           { error: authErr?.message || 'Could not create auth user.' },
           { status: 400 }
@@ -347,7 +327,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Please sign in first.' }, { status: 401 });
       }
 
-      const { id, email: reqEmail } = body;
+      const { id } = body;
       if (!id) {
         return NextResponse.json({ error: 'User ID is required.' }, { status: 400 });
       }
@@ -370,9 +350,12 @@ export async function POST(req: NextRequest) {
       // Preserve orders for Admin Order Tracking by saving customer_name and reassigning to an archived placeholder profile
       const { data: existingOrders } = await supabase
         .from('orders')
-        .select('id, delivery_address_snapshot')
+        .select('id, status, delivery_address_snapshot')
         .eq('user_id', id);
 
+      if (existingOrders?.some(order => !['delivered', 'cancelled'].includes(order.status))) {
+        return NextResponse.json({ error: 'Complete or cancel active orders before deletion.' }, { status: 409 });
+      }
       if (existingOrders && existingOrders.length > 0) {
         const archivedEmail = 'deleted-user@milletcafe.local';
         let { data: archivedProfile } = await supabase
@@ -424,14 +407,9 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: delProfileErr.message }, { status: 400 });
       }
 
-      await supabase.auth.admin.deleteUser(id).catch(() => {});
-      const targetEmail = reqEmail || profileRow?.email;
-      if (targetEmail) {
-        const { data: { users } } = await supabase.auth.admin.listUsers();
-        const authUser = (users || []).find((u) => u.email === targetEmail);
-        if (authUser) {
-          await supabase.auth.admin.deleteUser(authUser.id).catch(() => {});
-        }
+      const { error: deletionError } = await supabase.auth.admin.deleteUser(id);
+      if (deletionError) {
+        return clearSessionCookie(NextResponse.json({ error: 'Account cleanup needs administrator assistance.' }, { status: 500 }), req);
       }
 
       const res = NextResponse.json({ deleted: true });
