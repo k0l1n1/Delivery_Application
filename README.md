@@ -11,7 +11,7 @@ Orders use cash on delivery. Online payment, payment reconciliation, refunds and
 Use Node.js 24 and a dedicated Supabase project. Copy .env.example to .env.local. Set the Supabase URL, anon key, server-only service role key and a random SESSION_SECRET (for example, generate with `openssl rand -hex 32`). Set ADMIN_USERNAME and ADMIN_PASSWORD for the separate administrator login. Use HTTPS for deployed checkout.
 
 1. For a new database, run [schema.sql](supabase/schema.sql). Existing installations should skip this step.
-2. Apply [order integrity](supabase/migrations/202612260001_order_integrity.sql), [operations](supabase/migrations/202612260002_operations.sql) and [push](supabase/migrations/202612270001_push.sql) from this branch. Use the final versions of all three files. Only use [seed.sql](supabase/seed.sql) for demo data in a fresh development project.
+2. Apply [order integrity](supabase/migrations/20261227064242_order_integrity.sql), [operations](supabase/migrations/20261227064244_operations.sql) and [push](supabase/migrations/20261227064247_push.sql) from this branch. Use the final versions of all three files. Only use [seed.sql](supabase/seed.sql) for demo data in a fresh development project.
 3. Register staff through normal signup. In the database, assign the profile role restaurant_owner and add a restaurant_users row for each authorized outlet. For delivery_partner, create one delivery_partners row with the profile ID as user_id. Have staff sign in again.
 4. Run `npm ci` and `npm run dev`. Open http://localhost:3000. Staff routes are /restaurant/dashboard, /delivery/dashboard and /admin/dashboard.
 
