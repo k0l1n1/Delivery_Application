@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { DailyReport } from '@/components/admin/DailyReport';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/store/auth-context';
 import { useOrders } from '@/lib/store/order-store';
@@ -358,10 +359,11 @@ export default function AdminDashboard() {
     setNewMinOrder('100');
   };
 
-  const handleSaveOutlet = (e: React.FormEvent) => {
+  const handleSaveOutlet = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mainOutlet) return;
-    updateOutlet(mainOutlet.id, {
+    setOutletSaved(false);
+    const saved = await updateOutlet(mainOutlet.id, {
       name: outletName.trim() || mainOutlet.name,
       address: outletAddress.trim() || mainOutlet.address,
       delivery_fee: Math.round((parseFloat(outletFee) || 0) * 100),
@@ -370,28 +372,33 @@ export default function AdminDashboard() {
       opening_time: outletOpenTime.trim() || mainOutlet.opening_time,
       closing_time: outletCloseTime.trim() || mainOutlet.closing_time,
     });
+    if (!saved) return;
     setOutletSaved(true);
     setTimeout(() => setOutletSaved(false), 2000);
   };
 
-  const handleSaveStorefront = (e: React.FormEvent) => {
+  const handleSaveStorefront = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateSiteSettings({
+    setStorefrontSaved(false);
+    const saved = await updateSiteSettings({
       brandName: brandName.trim() || 'MILLET CAFE',
       menuTitle: menuTitle.trim() || 'Food Menu',
       footerTagline: footerTagline.trim(),
       operatingHours: operatingHours.trim(),
       courierPhone: courierPhone.trim() || '9447258432',
     });
+    if (!saved) return;
     setStorefrontSaved(true);
     setTimeout(() => setStorefrontSaved(false), 2000);
   };
 
-  const handleSaveCourierPhone = (e: React.FormEvent) => {
+  const handleSaveCourierPhone = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = courierPhone.trim() || '9447258432';
     setCourierPhone(cleaned);
-    updateSiteSettings({ courierPhone: cleaned });
+    setCourierPhoneSaved(false);
+    const saved = await updateSiteSettings({ courierPhone: cleaned });
+    if (!saved) return;
     setCourierPhoneSaved(true);
     setTimeout(() => setCourierPhoneSaved(false), 2000);
   };
@@ -569,6 +576,7 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
+              <DailyReport outlets={restaurants} />
               {/* Recent Orders + Quick Controls */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="bg-white dark:bg-[#121216] p-6 rounded-3xl border border-noir-200/70 dark:border-noir-800 shadow-2xs space-y-4">

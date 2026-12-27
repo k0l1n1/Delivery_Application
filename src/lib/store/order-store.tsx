@@ -1,5 +1,6 @@
 'use client';
 
+import { OrderAlerts } from '@/components/order/OrderAlerts';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { Order, OrderStatus } from '@/types/database';
 import { useAuth } from './auth-context';
@@ -46,6 +47,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 }
 
 function OrderSession({ children, active }: { children: React.ReactNode; active: boolean }) {
+  const {user}=useAuth();
   const [feed, setFeed] = useState(empty);
   const [isLoaded, setLoaded] = useState(!active);
   const [failure, setFailure] = useState('');
@@ -162,6 +164,7 @@ function OrderSession({ children, active }: { children: React.ReactNode; active:
         cancelOrder: (id) => updateOrderStatus(id, 'cancelled'),
       }}
     >
+      {isLoaded && user && !failure && <OrderAlerts role={user.role} orders={feed.orders} />}
       {(failure || notice) && (
         <div
           role="alert"

@@ -104,6 +104,8 @@ export default function RestaurantOwnerDashboard() {
   const [newItemName, setNewItemName] = useState('');
   const [newItemPrice, setNewItemPrice] = useState('');
   const [newItemDesc, setNewItemDesc] = useState('');
+  const [queue,setQueue]=useState('active');
+  const [ticketSearch,setTicketSearch]=useState('');
   const [newItemVeg, setNewItemVeg] = useState(true);
   const [newItemCategory, setNewItemCategory] = useState('Snacks');
 
@@ -155,6 +157,13 @@ export default function RestaurantOwnerDashboard() {
   const activeOrdersCount = restaurantOrders.filter(
     (o) => o.status !== 'delivered' && o.status !== 'cancelled'
   ).length;
+
+  const visibleTickets=restaurantOrders.filter(o=>{
+    const closed=['delivered','cancelled'].includes(o.status);
+    const stageMatches=queue==='active' ? !closed : queue==='history'? closed : o.status===queue;
+    return stageMatches && [o.order_number,o.customer_name,o.student_roll_no,o.delivery_address?.building_name]
+      .some(value=>String(value??'').toLowerCase().includes(ticketSearch.trim().toLowerCase()));
+  }).sort((a,b)=>(queue==='history'?-1:1)*(Date.parse(a.created_at)-Date.parse(b.created_at)));
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
@@ -240,10 +249,23 @@ export default function RestaurantOwnerDashboard() {
       {/* Tab 1: Live Kitchen Tickets */}
       {activeTab === 'orders' && (
         <div className="space-y-4">
-          <h2 className="text-lg font-bold text-black">Active Orders for Dispatch</h2>
-
+          <div className="flex flex-wrap gap-3 justify-between items-center">
+            <h2 className="text-lg font-bold text-black">Kitchen queue</h2>
+            <input className="rounded-xl border px-4 py-2 text-sm w-full sm:w-80" type="search"
+              aria-label="Find ticket" placeholder="Order, name, roll number or building"
+              value={ticketSearch} onChange={e=>setTicketSearch(e.target.value)}/>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {Object.entries({active:'All active',placed:'New',confirmed:'Accepted',preparing:'Cooking',ready:'Ready',out_for_delivery:'In transit',history:'History'}).map(([key,label])=>
+              <button key={key} aria-pressed={queue===key} onClick={()=>setQueue(key)}
+                className={`rounded-full px-3 py-2 text-xs font-semibold ${queue===key?'bg-black text-white':'bg-noir-100 text-black'}`}>
+                {label} {key==='active'?activeOrdersCount:key==='history'?restaurantOrders.length-activeOrdersCount:restaurantOrders.filter(o=>o.status===key).length}
+              </button>)}
+          </div>
+          <p role="status" className="text-sm text-noir-600">{visibleTickets.length ?
+            (queue==='history'?'Newest first':'Oldest first') : 'No matching tickets'}</p>
           <div className="space-y-4">
-            {restaurantOrders.map((order) => (
+            {visibleTickets.map((order) => (
               <div
                 key={order.id}
                 className="bg-white rounded-3xl border border-noir-200 p-6 shadow-subtle space-y-4"
@@ -252,6 +274,9 @@ export default function RestaurantOwnerDashboard() {
                   <div>
                     <span className="font-mono font-bold text-base text-black">
                       #{order.order_number}
+                      <time className="ml-3 text-xs font-normal" dateTime={order.created_at}>
+                        {new Date(order.created_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} IST
+                      </time>
                     </span>
                     <span className="text-xs text-noir-500 ml-2 font-mono">
                       {order.customer_name} ({order.student_roll_no || 'Student'})

@@ -41,7 +41,7 @@ interface MenuContextType {
   updateMenuItem: (id: string, updates: Partial<FoodItem>) => void;
   deleteMenuItem: (id: string) => void;
   refreshMenu: () => Promise<void>;
-  updateOutlet: (id: string, updates: Partial<Restaurant>) => void;
+  updateOutlet: (id: string, updates: Partial<Restaurant>) => Promise<boolean>;
   addOutlet: (outlet: {
     name: string;
     address: string;
@@ -51,7 +51,7 @@ interface MenuContextType {
     closing_time?: string;
   }) => void;
   deleteOutlet: (id: string) => void;
-  updateSiteSettings: (updates: Partial<SiteSettings>) => void;
+  updateSiteSettings: (updates: Partial<SiteSettings>) => Promise<boolean>;
   addDeliveryLocation: (name: string, feePaise: number) => void;
   updateDeliveryLocationFee: (name: string, feePaise: number) => void;
   removeDeliveryLocation: (name: string) => void;
@@ -332,14 +332,17 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     syncAdminDb('food_items', 'delete', id);
   };
 
-  const updateOutlet = (id: string, updates: Partial<Restaurant>) => {
-    const updated = restaurants.map((r) => (r.id === id ? { ...r, ...updates } : r));
-    persistRestaurants(updated);
-
+  const updateOutlet = async (id: string, updates: Partial<Restaurant>) => {
     const { items: _items, ...dbUpdates } = updates;
-    if (Object.keys(dbUpdates).length > 0) {
-      syncAdminDb('restaurants', 'update', id, dbUpdates as Record<string, unknown>);
+    if (!Object.keys(dbUpdates).length) return false;
+    if (isSupabaseConfigured) {
+      const saved = await syncAdminDb('restaurants', 'update', id, dbUpdates);
+      if (!saved) return false;
+      await fetchLatestFromBackend();
+    } else {
+      persistRestaurants(restaurants.map(r => r.id === id ? { ...r, ...dbUpdates } : r));
     }
+    return true;
   };
 
   const addOutlet = (outletData: {
@@ -402,23 +405,32 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
     syncAdminDb('restaurants', 'delete', id);
   };
 
-  const persistSiteSettings = (updated: SiteSettings) => {
+  const persistSiteSettings = async (updated: SiteSettings) => {
+    if (isSupabaseConfigured) {
+      try {
+        const response = await fetch('/api/admin/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ settings: updated }),
+        });
+        if (!response.ok || !(await response.json()).settings) throw new Error('Unconfirmed settings');
+      } catch {
+        window.alert('Settings could not be saved. Check your connection and try again.');
+        return false;
+      }
+    }
     lastMutationAtRef.current = Date.now();
     setSiteSettings(updated);
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(updated));
-    if (isSupabaseConfigured) {
-      fetch('/api/admin/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings: updated }),
-      }).catch(() => {});
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // The server copy remains authoritative when local storage is unavailable.
     }
+    return true;
   };
 
-  const updateSiteSettings = (updates: Partial<SiteSettings>) => {
-    const updated = { ...siteSettings, ...updates };
-    persistSiteSettings(updated);
-  };
+  const updateSiteSettings = (updates: Partial<SiteSettings>) =>
+    persistSiteSettings({ ...siteSettings, ...updates });
 
   const addDeliveryLocation = (name: string, feePaise: number) => {
     const clean = name.trim();

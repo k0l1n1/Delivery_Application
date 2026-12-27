@@ -40,3 +40,13 @@ The GitHub workflow runs these checks with PostgreSQL 16. The database suite cov
 ## Android
 
 Install the Android SDK and JDK 21. Set CAPACITOR_SERVER_URL to your HTTPS deployment before running `npm run cap:sync` and `npm run apk:debug`. The existing app ID and user-agent marker are retained for upgrade compatibility.
+
+## Operating the cafe
+
+- Kitchen tickets open on active work, oldest first. Filter by stage, search by ticket, name, roll number or building, or switch to History for completed and cancelled tickets.
+- While the app is open, the order feed shows a brief notice for incoming tickets, deliveries ready to claim and changes to a customer's order. These notices use the visible page's refresh cycle. They do not run when the app is closed.
+- The admin daily report uses the order placement date in India. Select a date and outlet and click Refresh to fetch the latest figures. Completed value includes delivery and tax, after discounts. The CSV includes all stages, including cancelled orders, so filter by status before calculating totals. Low stock is a current snapshot of dishes with five or fewer portions.
+
+## Browser tests
+
+Build without live credentials to use the demonstration catalog. Run `npx playwright install chromium` then `npm run test:browser`. Set CHROMIUM_PATH to use an installed Chromium executable. The suite starts a local production server on port 3786, checks mobile and desktop layouts, runs axe accessibility scans and tests cart totals and sign-in redirects. Staff interface tests use simulated order and report responses. The separate database suite tests the PostgreSQL routines.

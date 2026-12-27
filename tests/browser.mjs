@@ -84,6 +84,74 @@ try {
   await page.goto('/');
   await page.getByRole('searchbox').waitFor();
   await checkPage();
+  assert.equal((await page.request.get('/api/admin/report?day=2026-01-01')).status(), 403);
+  console.log('Customer tests passed. Starting staff UI fixtures.');
+  // Staff UI fixtures are isolated from the independent PostgreSQL integration tests.
+  const sample = {
+    id: 'k1',
+    restaurant_id: 'millet-main',
+    restaurant_name: 'MILLET CAFE',
+    customer_name: 'Test Student',
+    created_at: '2026-01-01T06:00:00Z',
+    order_number: 'MC-A1',
+    delivery_address: { building_name: 'Block A' },
+    status: 'placed',
+    subtotal_amount: 14500,
+    delivery_fee: 1000,
+    tax_amount: 725,
+    discount_amount: 0,
+    total_amount: 16225,
+    items: [{ id: '1', food_name: 'Wrap', quantity: 1, selected_customizations: [] }],
+  };
+  let records = [sample, { ...sample, id: 'k2', order_number: 'MC-B2', status: 'delivered' }];
+  await page.route('**/api/orders', (route) =>
+    route.fulfill({ json: { orders: records, partner: null, outlets: ['millet-main'] } }),
+  );
+  async function staff(role, path) {
+    await page.evaluate((role) => {
+      localStorage.setItem(
+        'millet_user_profile',
+        JSON.stringify({
+          id: 'demo-' + role,
+          role,
+          full_name: 'Demo Staff',
+          email: 'staff@example.invalid',
+        }),
+      );
+      localStorage.setItem('millet_user_role', role);
+    }, role);
+    await page.goto(path);
+  }
+  await staff('restaurant_owner', '/restaurant/dashboard');
+  const ticket = page.getByText(/#MC-A1/).first();
+  await ticket.waitFor();
+  assert.equal(await page.getByText(/#MC-B2/).count(), 0);
+  await page.getByRole('button', { name: /History 1/ }).click();
+  await page
+    .getByText(/#MC-B2/)
+    .first()
+    .waitFor();
+  await page.getByRole('button', { name: /All active/ }).click();
+  await page.getByLabel('Find ticket').fill('unknown');
+  await page.getByText('No matching tickets').waitFor();
+  await page.getByLabel('Find ticket').fill('Block A');
+  await ticket.waitFor();
+  records = [...records, {...sample,id:'k3',order_number:'MC-C3'}];
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await page.getByText('New kitchen ticket · MC-C3').waitFor();
+  console.log('Kitchen sorting, history, filtering and incoming alert checks passed');
+  await page.route('**/api/admin/report?*', (route) =>
+    route.fulfill({ json: { orders: records } }),
+  );
+  await staff('admin', '/admin/dashboard');
+  const report = page.locator('section').filter({ hasText: 'Daily report' });
+  await report.getByText(/Wrap × 1/).waitFor();
+  const downloading = page.waitForEvent('download');
+  await report.getByRole('button', { name: 'Export CSV' }).click();
+  const file = await downloading;
+  const csv = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
+  assert.match(csv, /162\.25/);
+  assert.doesNotMatch(csv, /Test Student|Block A/);
   assert.deepEqual(errors, []);
   console.log(
     'Browser checks passed: responsive layout, accessibility, search, cart totals, reload, sign-in redirects and API session requirement.',
