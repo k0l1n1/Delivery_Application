@@ -1,74 +1,42 @@
-# MILLET CAFE – Organic & Wholesome Food Delivery Platform
+# Millet Cafe
 
-A production-quality food delivery web application engineered for **ordering wholesome millet bowls, stone-ground ragi wraps, bajra burgers, fresh cold-pressed brews, and healthy meals**.
+Campus food ordering for delivery or counter pickup. The Next.js app uses Supabase PostgreSQL and Auth. The Android client loads a hosted web deployment through Capacitor.
 
-Designed in a minimal, luxury black-and-white aesthetic (Apple & Linear inspired).
+Customers order from the menu, track preparation and cancel before acceptance. Kitchens handle assigned outlets. Couriers go on duty, claim ready deliveries and confirm receipt with a six-digit customer code. Admins manage menus, coupons, location fees and opening hours.
 
-![MILLET CAFE](https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=1200&q=85)
+Orders use cash on delivery. Online payment, payment reconciliation, refunds and payout transfers are outside this release. Courier earnings record ₹15 per completed delivery. The tracker polls every eight seconds while visible. Estimates use the outlet’s configured preparation and delivery minutes. There is no live GPS feed.
 
----
+## Setup
 
-## 1. Tailored for Modern Food Ordering
+Use Node.js 24 and a dedicated Supabase project. Copy .env.example to .env.local. Set the Supabase URL, anon key, server-only service role key and a random SESSION_SECRET (for example, generate with `openssl rand -hex 32`). Set ADMIN_USERNAME and ADMIN_PASSWORD for the separate administrator login. Use HTTPS for deployed checkout.
 
-- **Minimalist Monochrome UI**: Clean Apple/Linear inspired black & white aesthetic with refined typography and micro-interactions.
-- **Organic & Wholesome Menu**: Foxtail millet bowls, stone-ground ragi wraps, pearl millet burgers, artisanal brews, and guilt-free snacks.
-- **Convenient Payment**: Instant Razorpay UPI (Google Pay, PhonePe, Paytm) + Cash or UPI on Delivery.
-- **Doorstep & Desk Delivery**: Select delivery location, enter building/wing and desk/room number.
+1. For a new database, run [schema.sql](supabase/schema.sql). Existing installations should skip this step.
+2. Apply [order integrity](supabase/migrations/202612260001_order_integrity.sql) then [operations](supabase/migrations/202612260002_operations.sql) from this branch. Use the final versions of both files. Only use [seed.sql](supabase/seed.sql) for demo data in a fresh development project.
+3. Register staff through normal signup. In the database, assign the profile role restaurant_owner and add a restaurant_users row for each authorized outlet. For delivery_partner, create one delivery_partners row with the profile ID as user_id. Have staff sign in again.
+4. Run `npm ci` and `npm run dev`. Open http://localhost:3000. Staff routes are /restaurant/dashboard, /delivery/dashboard and /admin/dashboard.
 
----
+## Existing deployment
 
-## 2. Portals & Dashboards
+Back up the database and test on staging. Resolve duplicate delivery_partners rows for a single user before creating the unique index. Check legacy stock counts and settings JSON. Pause ordering while migrating and deploying the matching server and client. Old clients do not send retry IDs. Refresh existing sessions after changing SESSION_SECRET.
 
-1. **Food Menu & Ordering** (`/`):
-   - Choose location from top location selector
-   - Filter by categories or Veg Only
-   - Instant search and customizable items
-   - Seamless cart and Razorpay checkout
-   - Real-time order tracking with animated courier telemetry
+Check outstanding deliveries before reopening. An admin can return an unassigned in-transit order to the ready queue. Review opening hours before enabling enforcement per outlet. Hours use Asia/Kolkata, support overnight service and treat matching times as all day. Review the ₹15 fee, 5% tax and location fees before launch.
 
-2. **Kitchen Manager** (`/restaurant/dashboard`):
-   - Real-time kitchen tickets tagged with delivery location and desk
-   - Advance ticket statuses: Accept → Cooking & Thermal Seal → Handover to Courier
-   - Menu management: Add dishes, change prices, toggle availability
+Verify with separate customer, kitchen and courier accounts. Place a delivery, accept it, prepare it, mark it ready, claim it, enter the code from customer tracking and verify history and earnings. Repeat with counter pickup and test cancellation. Check failed checkout preserves the bag.
 
-3. **Delivery Courier** (`/delivery/dashboard`):
-   - Online/Offline duty toggle
-   - Pickup from Central Hub kitchen
-   - Direct drop-off at destination with recipient call button
-   - Courier payout records & delivery stats
+## Checks
 
-4. **Platform Administration** (`/admin/dashboard`):
-   - Overview of campus delivery volume per block
-   - Promotional coupon management
-   - Platform audit log and compliance
+Run `npm run lint`, `npm run typecheck` and `npm run build`. The database suite writes fixtures. Use an empty disposable PostgreSQL instance with uuid-ossp available. Never run tests/bootstrap.sql on Supabase.
 
----
-
-## 3. Technology Stack
-
-- **Framework**: Next.js 15 (App Router), React 19, TypeScript
-- **Styling**: Tailwind CSS (Monochrome Black & White palette), Lucide React
-- **Payments**: Razorpay UPI & Cards integration + Cash/UPI on Delivery
-- **Database**: Supabase PostgreSQL schema with local fallback engine
-- **Map Telemetry**: Interactive vector route map with moving courier animation
-
----
-
-## 4. Run Locally
-
-```bash
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
+```sh
+export TEST_DATABASE_URL=postgresql://localhost/millet_test
+for file in tests/bootstrap.sql supabase/schema.sql supabase/migrations/*.sql supabase/seed.sql; do
+  psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file" || exit 1
+done
+npm test
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the application.
+The GitHub workflow runs these checks with PostgreSQL 16. The database suite covers transactions and concurrent requests. It does not exercise hosted Supabase Auth or device behavior.
 
----
+## Android
 
-## 5. Deployment
-
-Ready for zero-config deployment on **Vercel** with **Supabase**.
-Configure environment variables using `.env.example`.
+Install the Android SDK and JDK 21. Set CAPACITOR_SERVER_URL to your HTTPS deployment before running `npm run cap:sync` and `npm run apk:debug`. The existing app ID and user-agent marker are retained for upgrade compatibility.

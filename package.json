@@ -1,5 +1,5 @@
 {
-  "name": "noir-delivery",
+  "name": "millet-cafe",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -8,8 +8,9 @@
     "start": "next start",
     "lint": "eslint src",
     "cap:sync": "npx cap sync android",
-    "apk:debug": "cd android && gradlew.bat assembleDebug",
-    "test": "node --test tests/*.test.mjs"
+    "apk:debug": "node scripts/android-debug.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

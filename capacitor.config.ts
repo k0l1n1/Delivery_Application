@@ -6,7 +6,7 @@ const isHttp = serverUrl.startsWith('http://');
 
 const config: CapacitorConfig = {
   appId: 'com.noirdelivery.app',
-  appName: 'Millet Delivary',
+  appName: 'Millet Cafe',
   webDir: 'capacitor-www',
   backgroundColor: '#FAF8F3',
   appendUserAgent: 'MilletDelivaryApp/2',
