@@ -1,5 +1,6 @@
 'use client';
 
+import { useHydrated } from '@/lib/hooks/use-hydrated';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
@@ -550,14 +551,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-// A streamed dashboard can hydrate after the provider has restored a cached profile.
-// Keep each boundary's first render consistent with the server loading state.
-const subscribe = () => () => {};
-const clientReady = () => true;
-const serverReady = () => false;
-
 export function useAuth(): AuthContextType {
-  const hydrated = React.useSyncExternalStore(subscribe, clientReady, serverReady);
+  const hydrated = useHydrated();
   const context = useContext(AuthContext);
   if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');

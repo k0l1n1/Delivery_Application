@@ -1,5 +1,6 @@
 'use client';
 
+import { useHydrated } from '@/lib/hooks/use-hydrated';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -39,7 +40,8 @@ export default function CartPage() {
     removeCoupon,
   } = useCart();
 
-  usePreserveScroll(cartLoaded && items.length > 0);
+  const hydrated = useHydrated();
+  usePreserveScroll(hydrated && cartLoaded && items.length > 0);
   const { user, addresses } = useAuth();
   const { restaurants, coupons, siteSettings, getDeliveryFeeForLocation } = useMenu();
   const savedAddr = addresses[0];
@@ -91,6 +93,10 @@ export default function CartPage() {
       setCouponError(res.message);
     }
   };
+
+  if (!hydrated || !cartLoaded) {
+    return <p role="status" className="py-24 text-center">Loading your food bag…</p>;
+  }
 
   if (items.length === 0) {
     return (
