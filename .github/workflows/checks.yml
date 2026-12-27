@@ -26,7 +26,7 @@ jobs:
       - run: npm run typecheck
       - name: Install schema in disposable PostgreSQL
         run: |
-          for file in tests/bootstrap.sql supabase/schema.sql supabase/migrations/*.sql supabase/seed.sql; do
+          for file in tests/bootstrap.sql supabase/schema.sql tests/legacy-before.sql supabase/migrations/*.sql tests/legacy-after.sql supabase/seed.sql; do
             psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"
           done
       - run: npm test
