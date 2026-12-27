@@ -296,9 +296,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fetch('/api/auth/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'logout' }),
+      body: JSON.stringify({ action: 'logout',pushToken:localStorage.getItem('millet_push_device') }),keepalive:true,
     }).catch(() => {});
     setTimeout(() => {
+      localStorage.removeItem('millet_push_device');
       setUser(null);
       setRole('customer');
       localStorage.removeItem('millet_user_profile');

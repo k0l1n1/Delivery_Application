@@ -8,8 +8,10 @@ alter table public.food_items add column if not exists stock_count integer;
 alter table public.food_items drop constraint if exists stock_nonnegative;
 alter table public.food_items add constraint stock_nonnegative check (stock_count >= 0);
 update public.food_items f set stock_count=(c.options #>> '{0,stock_count}')::integer
-from public.food_customizations c
-where c.food_item_id=f.id and c.name='__stock__' and f.stock_count is null;
+from (
+  select distinct on(food_item_id) food_item_id,options from public.food_customizations
+  where name='__stock__' order by food_item_id,created_at desc,id desc
+) c where c.food_item_id=f.id and f.stock_count is null;
 -- Retain the legacy rows for rollback. New clients ignore them.
 create table if not exists public.app_settings (
   id boolean primary key default true check (id), settings jsonb not null

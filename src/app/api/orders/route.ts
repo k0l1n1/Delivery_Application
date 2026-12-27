@@ -1,3 +1,5 @@
+import {after} from 'next/server';
+import {notifyAfterCommit} from '@/lib/server/push';
 import { createHash, randomInt } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
@@ -197,6 +199,7 @@ async function handle(req: NextRequest) {
     if (err) return dbError(err);
     const saved = Array.isArray(data) ? data[0] : data;
     if (!saved?.id) return unavailable();
+    after(notifyAfterCommit);
     const result = await db
       .from('orders')
       .select(selection)
@@ -237,6 +240,7 @@ async function handle(req: NextRequest) {
       p_reason: reason ?? null,
     });
     if (err) return dbError(err);
+    after(notifyAfterCommit);
     return NextResponse.json({ updated: true });
   }
   return error('Invalid order operation.');

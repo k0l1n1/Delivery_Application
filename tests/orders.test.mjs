@@ -108,6 +108,10 @@ test('database order lifecycle', async (t) => {
       0,
     );
   });
+  await query(
+    "insert into push_devices(user_id,token,platform) values($1,$2,'web'),($3,$4,'android')",
+    [customer, uuid(), a, uuid()],
+  );
   const key = uuid();
   const [one, two] = await Promise.all([place(key), place(key)]);
   await t.test('simultaneous retry creates one ticket', async () => {
@@ -139,6 +143,16 @@ test('database order lifecycle', async (t) => {
     await kitchen(id, 'preparing');
     await kitchen(id, 'ready');
     await assert.rejects(kitchen(id, 'delivered'), /invalid/);
+    const claims = await Promise.all([
+      pool.query('select * from claim_notices()'),
+      pool.query('select * from claim_notices()'),
+    ]);
+    const notices = claims
+      .flatMap((c) => c.rows)
+      .filter((n) => [a, customer].includes(n.recipient) && n.status === 'ready');
+    assert.deepEqual(notices.map((n) => n.audience).sort(), ['customer', 'delivery_partner']);
+    assert.equal((await pool.query('select * from claim_notices()')).rowCount, 0);
+    await query('delete from push_devices where user_id in ($1,$2)', [customer, a]);
   });
   await t.test('one courier claims, verifies and earns exactly once', async () => {
     const courier = (user, status, code) => change(id, user, 'delivery_partner', status, code);

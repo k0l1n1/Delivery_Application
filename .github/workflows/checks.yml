@@ -30,6 +30,7 @@ jobs:
             psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"
           done
       - run: npm test
+      - run: npm run test:load
       - run: npm run build
       - name: Check customer journeys and accessibility
         run: |

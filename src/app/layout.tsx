@@ -1,3 +1,4 @@
+import {PushControl} from '@/components/order/PushControl';
 import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
@@ -67,6 +68,7 @@ export default function RootLayout({
                     {children}
                   </main>
                   <ActiveOrderMiniTracker />
+                  <PushControl />
                   <Footer />
                 </OrderProvider>
               </CartProvider>

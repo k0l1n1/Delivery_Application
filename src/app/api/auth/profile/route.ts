@@ -153,6 +153,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'logout') {
+      const session=getSessionFromRequest(req);
+      if(session && session.id!=='admin-root' && typeof body.pushToken==='string'){
+        await supabase.from('push_devices').delete().eq('user_id',session.id).eq('token',body.pushToken);
+      }
       const res = NextResponse.json({ loggedOut: true });
       return clearSessionCookie(res, req);
     }
