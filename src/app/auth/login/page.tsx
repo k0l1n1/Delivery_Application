@@ -100,6 +100,7 @@ export default function LoginPage() {
         <input
           type="text"
           required
+          autoComplete="username"
           aria-label="Email address or mobile number"
           value={identifier}
           onChange={(e) => {
@@ -113,6 +114,7 @@ export default function LoginPage() {
         <input
           type="password"
           required
+          autoComplete="current-password"
           aria-label="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -121,7 +123,7 @@ export default function LoginPage() {
         />
 
         {error && (
-          <p className="text-xs text-red-600 dark:text-red-400 font-mono px-1">{error}</p>
+          <p role="alert" className="text-xs text-red-600 dark:text-red-400 font-mono px-1">{error}</p>
         )}
 
         <button

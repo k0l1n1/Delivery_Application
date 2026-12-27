@@ -118,7 +118,7 @@ export default function Navbar() {
               <Link
                 href="/cart"
                 className="relative min-w-[40px] min-h-[40px] p-2.5 rounded-full border border-noir-200 dark:border-noir-800 bg-white dark:bg-noir-900 hover:bg-noir-50 dark:hover:bg-noir-800 transition-colors flex items-center justify-center text-black dark:text-white"
-                aria-label={`View Food Cart (${itemCount} items)`}
+                aria-label={itemCount ? `${itemCount} items in cart` : "View cart"}
               >
                 <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5" />
                 {itemCount > 0 && (

@@ -31,3 +31,7 @@ jobs:
           done
       - run: npm test
       - run: npm run build
+      - name: Check customer journeys and accessibility
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:browser

@@ -152,9 +152,9 @@ export default function FoodItemCard({
         {/* Middle Info */}
         <div className="space-y-1 px-0.5">
           <div className="flex items-start justify-between gap-1.5">
-            <h4 className="font-bold text-[13px] sm:text-sm text-black dark:text-white leading-snug line-clamp-2 min-h-[2.25rem] sm:min-h-0">
+            <h2 className="font-bold text-[13px] sm:text-sm text-black dark:text-white leading-snug line-clamp-2 min-h-[2.25rem] sm:min-h-0">
               {item.name}
-            </h4>
+            </h2>
             <span
               title={item.is_veg ? 'Veg' : 'Non-Veg'}
               className={`w-3.5 h-3.5 mt-0.5 shrink-0 border ${item.is_veg ? 'border-emerald-600' : 'border-rose-600'

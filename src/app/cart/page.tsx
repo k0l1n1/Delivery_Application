@@ -99,7 +99,7 @@ export default function CartPage() {
           <ShoppingBag className="w-10 h-10" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-2xl font-extrabold tracking-tight text-black dark:text-white">Your Food Bag is Empty</h2>
+          <h1 className="text-2xl font-extrabold tracking-tight text-black dark:text-white">Your Food Bag is Empty</h1>
           <p className="text-xs text-noir-500 dark:text-noir-400 max-w-sm mx-auto">
             Browse our wholesome menu of organic millet bowls, ragi wraps, bajra burgers, and fresh cold brews.
           </p>
@@ -165,7 +165,7 @@ export default function CartPage() {
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-bold text-sm text-black dark:text-white">{item.name}</h3>
+                      <h2 className="font-bold text-sm text-black dark:text-white">{item.name}</h2>
                       {(itemSoldOut || itemRemoved) && (
                         <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-mono uppercase font-bold">
                           {itemRemoved ? 'Unavailable' : 'Sold Out'}
@@ -360,7 +360,7 @@ export default function CartPage() {
           </div>
 
           <div className="bg-white dark:bg-noir-900 rounded-3xl border border-noir-200 dark:border-noir-800 p-6 shadow-subtle space-y-4">
-            <h3 className="font-bold text-sm text-black dark:text-white">Order Summary</h3>
+            <h2 className="font-bold text-sm text-black dark:text-white">Order Summary</h2>
 
             <div className="space-y-2.5 text-xs">
               <div className="flex items-center justify-between text-noir-600 dark:text-noir-400">
