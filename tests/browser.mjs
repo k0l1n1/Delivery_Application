@@ -31,7 +31,7 @@ try {
   });
   page.setDefaultTimeout(60000);
   const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(page.url() + ' ' + e.message));
   await page.route('**/*', (route) =>
     route
       .request()
@@ -41,6 +41,8 @@ try {
       : route.abort(),
   );
   async function checkPage() {
+    // Wait for the theme mount effect before axe injects scripts into the document.
+    await page.waitForFunction(() => document.documentElement.style.colorScheme === 'light');
     assert.ok(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       'Horizontal overflow',

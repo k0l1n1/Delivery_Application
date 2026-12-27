@@ -1,3 +1,4 @@
+import { sessionKey } from '@/lib/server/session-key';
 import { serviceDb } from '@/lib/server/push';
 export const dynamic = 'force-dynamic';
 export async function GET() {
@@ -5,7 +6,7 @@ export async function GET() {
   let ready = false;
   try {
     const db = serviceDb();
-    if (db && process.env.SESSION_SECRET && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    if (db && sessionKey() && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       const signal = AbortSignal.timeout(4000);
       const checks = await Promise.all([
         db

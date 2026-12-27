@@ -1,5 +1,6 @@
 import crypto from 'crypto';
-import { NextRequest, NextResponse } from 'next/server';
+import { sessionKey } from './session-key';
+import type { NextRequest, NextResponse } from 'next/server';
 import type { UserRole } from '@/types/database';
 
 export const SESSION_COOKIE_NAME = 'millet_session';
@@ -14,8 +15,8 @@ export interface SessionUser {
   exp: number;
 }
 
-function getSigningSecret(): string {
-  const configured = process.env.SESSION_SECRET?.trim();
+function getSigningSecret(): string | Buffer {
+  const configured = sessionKey();
   if (configured) return configured;
   throw new Error('SESSION_SECRET must be configured.');
 }

@@ -53,7 +53,7 @@ Build without live credentials to use the demonstration catalog. Run `npx playwr
 
 ## Connected deployment
 
-The production project is separate from CI. In the deployment environment set the verified Supabase URL and publishable key (NEXT_PUBLIC_SUPABASE_ANON_KEY), SUPABASE_SERVICE_ROLE_KEY, SESSION_SECRET and admin credentials. Never put service credentials in public variables or the repository. Review any duplicate legacy stock entries. Migration 001 imports the newest row per dish. Existing installs that ran the older migration should reconcile stock manually before rollout.
+The production project is separate from CI. In the deployment environment set the verified Supabase URL and publishable key (NEXT_PUBLIC_SUPABASE_ANON_KEY), SUPABASE_SERVICE_ROLE_KEY, SESSION_SECRET and admin credentials. For existing deployments without SESSION_SECRET, the server derives a separate signing key from the private Supabase service credential using HKDF. Changing that credential or setting SESSION_SECRET invalidates existing sessions. Never put service credentials in public variables or the repository. Review any duplicate legacy stock entries. Migration 001 imports the newest row per dish. Existing installs that ran the older migration should reconcile stock manually before rollout.
 
 The Supabase staff journey workflow creates an isolated stack with real Auth and PostgREST. It signs in three separate browser sessions, creates an order with the app API, checks the kitchen and courier screens, retries checkout and completes a verified delivery. Run this against disposable data only. The browser suite with fixtures also runs independently.
 
