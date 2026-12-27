@@ -8,17 +8,17 @@ permissions:
 concurrency: millet-operations
 jobs:
   check:
-    if: vars.MILLET_URL != ''
+    if: github.ref == 'refs/heads/main' && (vars.MILLET_URL != '' || github.repository == 'k0l1n1/Delivery_Application')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      BASE: ${{ vars.MILLET_URL }}
+      BASE: ${{ vars.MILLET_URL || 'https://delivery-application-omega.vercel.app' }}
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
     steps:
       - name: Check app and database
         run: |
           curl --proto '=https' -fsS --max-time 20 --retry 2 "$BASE/api/health" | jq -e '.ready == true'
       - name: Retry pending notifications
-        if: always() && env.CRON_SECRET != ''
+        if: always() && vars.MILLET_URL != '' && env.CRON_SECRET != ''
         run: |
           curl --proto '=https' -fsS --max-time 45 -X POST -H "Authorization: Bearer $CRON_SECRET" "$BASE/api/internal/push" | jq -e '.failed == 0'
