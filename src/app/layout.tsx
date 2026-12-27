@@ -1,6 +1,6 @@
 import {PushControl} from '@/components/order/PushControl';
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { ThemeProvider } from '@/lib/store/theme-context';
 import { AuthProvider } from '@/lib/store/auth-context';
@@ -12,16 +12,16 @@ import AppUpdateBanner from '@/components/app/AppUpdateBanner';
 import Footer from '@/components/layout/Footer';
 import ActiveOrderMiniTracker from '@/components/order/ActiveOrderMiniTracker';
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
+const plusJakartaSans = localFont({
+  src: '../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2',
+  weight: '400 800',
   variable: '--font-sans',
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const jetbrainsMono = localFont({
+  src: '../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',
+  weight: '400 800',
   variable: '--font-mono',
   display: 'swap',
 });

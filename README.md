@@ -11,7 +11,7 @@ Orders use cash on delivery. Online payment, payment reconciliation, refunds and
 Use Node.js 24 and a dedicated Supabase project. Copy .env.example to .env.local. Set the Supabase URL, anon key, server-only service role key and a random SESSION_SECRET (for example, generate with `openssl rand -hex 32`). Set ADMIN_USERNAME and ADMIN_PASSWORD for the separate administrator login. Use HTTPS for deployed checkout.
 
 1. For a new database, run [schema.sql](supabase/schema.sql). Existing installations should skip this step.
-2. Apply [order integrity](supabase/migrations/202612260001_order_integrity.sql) then [operations](supabase/migrations/202612260002_operations.sql) from this branch. Use the final versions of both files. Only use [seed.sql](supabase/seed.sql) for demo data in a fresh development project.
+2. Apply [order integrity](supabase/migrations/202612260001_order_integrity.sql), [operations](supabase/migrations/202612260002_operations.sql) and [push](supabase/migrations/202612270001_push.sql) from this branch. Use the final versions of all three files. Only use [seed.sql](supabase/seed.sql) for demo data in a fresh development project.
 3. Register staff through normal signup. In the database, assign the profile role restaurant_owner and add a restaurant_users row for each authorized outlet. For delivery_partner, create one delivery_partners row with the profile ID as user_id. Have staff sign in again.
 4. Run `npm ci` and `npm run dev`. Open http://localhost:3000. Staff routes are /restaurant/dashboard, /delivery/dashboard and /admin/dashboard.
 
@@ -50,3 +50,22 @@ Install the Android SDK and JDK 21. Set CAPACITOR_SERVER_URL to your HTTPS deplo
 ## Browser tests
 
 Build without live credentials to use the demonstration catalog. Run `npx playwright install chromium` then `npm run test:browser`. Set CHROMIUM_PATH to use an installed Chromium executable. The suite starts a local production server on port 3786, checks mobile and desktop layouts, runs axe accessibility scans and tests cart totals and sign-in redirects. Staff interface tests use simulated order and report responses. The separate database suite tests the PostgreSQL routines.
+
+## Connected deployment
+
+The production project is separate from CI. In the deployment environment set the verified Supabase URL and publishable key (NEXT_PUBLIC_SUPABASE_ANON_KEY), SUPABASE_SERVICE_ROLE_KEY, SESSION_SECRET and admin credentials. Never put service credentials in public variables or the repository. Review any duplicate legacy stock entries. Migration 001 imports the newest row per dish. Existing installs that ran the older migration should reconcile stock manually before rollout.
+
+The Supabase staff journey workflow creates an isolated stack with real Auth and PostgREST. It signs in three separate browser sessions, creates an order with the app API, checks the kitchen and courier screens, retries checkout and completes a verified delivery. Run this against disposable data only. The browser suite with fixtures also runs independently.
+
+### Background notifications
+
+1. Register a web app and an Android app with package com.noirdelivery.app in one Firebase project. Enable the Cloud Messaging API. Set NEXT_PUBLIC_FIREBASE_CONFIG to the web configuration JSON, NEXT_PUBLIC_FIREBASE_VAPID_KEY to the public web push key, and FIREBASE_SERVICE_ACCOUNT_JSON to a server-only credential with messaging permission.
+2. Put the Android configuration at android/app/google-services.json or store its base64 contents in the GitHub secret GOOGLE_SERVICES_BASE64. Run npm run cap:sync and build a fresh app. Enable NEXT_PUBLIC_PUSH_ENABLED=true in the hosted build and redeploy over HTTPS. Use a version of the Android app that includes the native plugin.
+3. Sign in as a customer, kitchen owner or courier and select **Enable device alerts** above the footer. Grant permission. Background the app, advance an order from another session and confirm receipt. Test opt-out and logout. In-page notices remain available without Firebase.
+4. The server sends after an order commit. Jobs are leased in batches of 30, retried up to five times and expire after 30 minutes. Alerts are best effort and may repeat. No handover codes, addresses or customer names are sent. Use the authenticated feed for current status.
+
+### Operations and Android
+
+- Set the repository variable MILLET_URL to your HTTPS site origin without a trailing slash. Set CRON_SECRET to the same random value in the server environment and GitHub Actions secrets. Once the workflow is on the default branch, GitHub checks /api/health and retries push every five minutes subject to runner delays. Opt into failed-workflow notifications. Health checks verify database reads and required configuration. They do not validate Firebase delivery. Review server logs for readiness_failed, push_failed and push_dispatch_unavailable.
+- Run npm run test:load with TEST_DATABASE_URL pointing to a disposable localhost database after setup. The test writes 200 orders using 40 customers and asserts retry, inventory and completion counts. These are database transaction timings, not end-to-end latency.
+- Android CI produces a debug APK and instrumentation APK. To run on physical hardware after merging, enable Firebase Test Lab, set up GitHub workload identity federation for Test Lab, and set GCP_PROVIDER, TEST_LAB_SERVICE_ACCOUNT, FIREBASE_PROJECT and TEST_LAB_DEVICE (a supported physical model and OS from the Test Lab catalog). Run the Android workflow manually with physical enabled. This consumes quota and may incur charges. It opens the actual WebView and checks for the hosted menu over HTTPS. Test background delivery separately with two sessions.
