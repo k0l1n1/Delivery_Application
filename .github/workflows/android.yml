@@ -1,0 +1,60 @@
+name: Android build and device checks
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml", "capacitor.config.ts"]
+  workflow_dispatch:
+    inputs:
+      physical:
+        type: boolean
+        description: Run Firebase Test Lab on a physical device (uses project quota)
+        default: false
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CAPACITOR_SERVER_URL: ${{ vars.MILLET_URL }}
+      GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: |
+          sdkmanager "platforms;android-37"
+          npm ci --ignore-scripts
+          if [ -n "$GOOGLE_SERVICES" ]; then
+            echo "$GOOGLE_SERVICES" | base64 --decode > android/app/google-services.json
+          fi
+          npm run cap:sync
+          cd android
+          sh gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: millet-android
+          path: android/app/build/outputs/apk/**/*.apk
+      - if: github.event_name == 'workflow_dispatch' && inputs.physical
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_PROVIDER }}
+          service_account: ${{ vars.TEST_LAB_SERVICE_ACCOUNT }}
+      - if: github.event_name == 'workflow_dispatch' && inputs.physical
+        uses: google-github-actions/setup-gcloud@v3
+      - if: github.event_name == 'workflow_dispatch' && inputs.physical
+        env:
+          DEVICE: ${{ vars.TEST_LAB_DEVICE }}
+          PROJECT: ${{ vars.FIREBASE_PROJECT }}
+        run: |
+          test -n "$DEVICE" && test -n "$PROJECT" && test -n "$GOOGLE_SERVICES" || exit 1
+          gcloud firebase test android run --project "$PROJECT" --type instrumentation \
+            --app android/app/build/outputs/apk/debug/app-debug.apk \
+            --test android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+            --device "$DEVICE" --timeout 3m
