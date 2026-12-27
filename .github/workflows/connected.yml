@@ -1,0 +1,42 @@
+name: Supabase staff journey
+on:
+  push:
+    paths: ['src/**','tests/connected.mjs','.github/workflows/connected.yml','supabase/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  connected:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: npm ci --ignore-scripts
+      - name: Launch disposable Auth, PostgreSQL and REST API
+        run: |
+          mkdir -p "$RUNNER_TEMP/stack"
+          cd "$RUNNER_TEMP/stack"
+          supabase init
+          supabase start -x studio,storage-api,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
+          supabase status -o env > "$RUNNER_TEMP/local.env"
+          source "$RUNNER_TEMP/local.env"
+          echo "::add-mask::$SERVICE_ROLE_KEY"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY" >> "$GITHUB_ENV"
+          echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY" >> "$GITHUB_ENV"
+          echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          cd "$GITHUB_WORKSPACE"
+          for file in supabase/schema.sql supabase/migrations/*.sql; do
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$file"
+          done
+          psql "$DB_URL" -c "NOTIFY pgrst, 'reload schema';"
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/connected.mjs
