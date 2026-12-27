@@ -550,10 +550,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function useAuth() {
+// A streamed dashboard can hydrate after the provider has restored a cached profile.
+// Keep each boundary's first render consistent with the server loading state.
+const subscribe = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
+
+export function useAuth(): AuthContextType {
+  const hydrated = React.useSyncExternalStore(subscribe, clientReady, serverReady);
   const context = useContext(AuthContext);
   if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');
+  }
+  if (!hydrated && !context.isLoading) {
+    return { ...context, user: null, role: 'customer', addresses: [], isLoading: true };
   }
   return context;
 }
