@@ -3,7 +3,7 @@ import hooks from 'eslint-plugin-react-hooks';
 import next from '@next/eslint-plugin-next';
 
 export default [{
-  files: ['src/**/*.{ts,tsx}'],
+  files: ['src/**/*.{ts,tsx}', 'eslint.config.mjs'],
   languageOptions: { parser },
   plugins: { 'react-hooks': hooks, '@next/next': next },
   rules: {
