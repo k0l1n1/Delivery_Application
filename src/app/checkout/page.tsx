@@ -238,44 +238,7 @@ export default function CheckoutPage() {
   };
 
   const handlePlaceOrder = async () => {
-    if (liveRestaurant?.is_active === false) {
-      setCheckoutError(`${liveRestaurant.name} is temporarily paused and not accepting new orders.`);
-      return;
-    }
-
-    const liveItemsMap = new Map(
-      restaurants.flatMap((r) => r.items || []).map((fi) => [fi.id, fi])
-    );
-    const catalogLoaded = restaurants.some((r) => (r.items || []).length > 0);
-    for (const cartItem of items) {
-      const liveItem = liveItemsMap.get(cartItem.food_item_id);
-      if (catalogLoaded && !liveItem) {
-        setCheckoutError(`"${cartItem.name}" is no longer available on the menu. Please remove it from your bag.`);
-        return;
-      }
-      if (
-        liveItem &&
-        (liveItem.is_available === false ||
-          (liveItem.stock_count !== undefined &&
-            liveItem.stock_count !== null &&
-            liveItem.stock_count < cartItem.quantity))
-      ) {
-        setCheckoutError(
-          liveItem.is_available === false || (liveItem.stock_count ?? 0) <= 0
-            ? `"${cartItem.name}" is sold out. Please remove it from your bag.`
-            : `Only ${liveItem.stock_count} left for "${cartItem.name}". Please adjust quantity in your bag.`
-        );
-        return;
-      }
-    }
-
-    if (liveRestaurant?.minimum_order && subtotal < liveRestaurant.minimum_order) {
-      setCheckoutError(
-        `Minimum order amount for ${liveRestaurant.name} is ${formatCurrency(liveRestaurant.minimum_order)}.`
-      );
-      return;
-    }
-
+    // Validate stock, hours and price in the transaction, after checking for a saved retry.
     const errors: {
       address?: string;
       name?: string;
@@ -390,6 +353,7 @@ export default function CheckoutPage() {
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-black mt-1">
           {fulfillmentType === 'pickup' ? 'Confirm Pickup' : 'Confirm Delivery'}
         </h1>
+        {liveRestaurant?.enforce_hours && <p className="text-sm mt-2">Ordering hours {liveRestaurant.opening_time?.slice(0,5)} – {liveRestaurant.closing_time?.slice(0,5)} IST</p>}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">

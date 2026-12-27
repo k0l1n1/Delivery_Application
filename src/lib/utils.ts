@@ -41,9 +41,11 @@ export function formatDate(dateString: string): string {
 /**
  * Generate a clean order reference number (e.g., NOIR-8392)
  */
-export function generateOrderNumber(): string {
-  const randomPart = Math.floor(1000 + Math.random() * 9000);
-  return `MC-${randomPart}`;
+export function couponAvailable(c: import('@/types/database').Coupon) {
+  const now = Date.now();
+  return c.is_active && (!c.valid_from || Date.parse(c.valid_from) <= now)
+    && (!c.valid_until || Date.parse(c.valid_until) > now)
+    && (c.usage_limit == null || (c.usage_count ?? 0) < c.usage_limit);
 }
 
 /**

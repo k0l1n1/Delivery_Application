@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { MOCK_CATEGORIES } from '@/lib/data/mock-data';
 import { useMenu } from '@/lib/store/menu-store';
-import { updateUrlParams } from '@/lib/utils';
+import { couponAvailable, updateUrlParams } from '@/lib/utils';
 import {
   readSessionState,
   usePreserveScroll,
@@ -197,7 +197,7 @@ export default function HomePage() {
       {/* Running Offer / Notification Banner */}
       {(() => {
         const activeCouponTexts = coupons
-          .filter((c) => c.is_active)
+          .filter(couponAvailable)
           .map(
             (c) =>
               `Use code ${c.code} for ${c.discount_type === 'percentage'

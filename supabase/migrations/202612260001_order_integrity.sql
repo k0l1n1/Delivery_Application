@@ -75,8 +75,8 @@ begin
     verified:='[]';
     for grp in select * from food_customizations where food_item_id=dish.id and name<>'__stock__' for share loop
       selected:=0;
-      for opt in select value from jsonb_array_elements(grp.options) where exists (
-        select 1 from jsonb_array_elements(choices) c where c->>'group_name'=grp.name and c->>'option_id'=value->>'id'
+      for opt in select candidate.value from jsonb_array_elements(grp.options) candidate where exists (
+        select 1 from jsonb_array_elements(choices) c where c->>'group_name'=grp.name and c->>'option_id'=candidate.value->>'id'
       ) loop
         selected:=selected+1;
         unit:=unit+greatest(0,coalesce(opt->>'price_in_paise',opt->>'price','0')::int);

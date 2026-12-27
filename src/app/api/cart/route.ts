@@ -89,15 +89,11 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const restaurantId = typeof body?.restaurantId === 'string' ? body.restaurantId : null;
-    const rawItems = Array.isArray(body?.items) ? body.items : [];
-
-    if (rawItems.length === 0 || !restaurantId || !UUID_REGEX.test(restaurantId)) {
-      const { error: delError } = await supabase.from('carts').delete().eq('user_id', session.id);
-      if (delError) {
-        return NextResponse.json({ error: delError.message }, { status: 500 });
-      }
-      return NextResponse.json({ ok: true, cleared: true });
+    if (!Array.isArray(body?.items) || body.items.length > 100 ||
+        (body.items.length && (!restaurantId || !UUID_REGEX.test(restaurantId)))) {
+      return NextResponse.json({error:'Invalid bag.'},{status:400});
     }
+    const rawItems = body.items;
 
     const validItems = rawItems
       .filter(
@@ -105,7 +101,7 @@ export async function POST(req: NextRequest) {
           it &&
           typeof it.food_item_id === 'string' &&
           UUID_REGEX.test(it.food_item_id) &&
-          Number(it.quantity) > 0
+          Number.isInteger(it.quantity) && Number(it.quantity) > 0 && Number(it.quantity) <= 50
       )
       .map((it: Record<string, unknown>) => {
         const qty = Math.max(1, Math.floor(Number(it.quantity)));
@@ -122,68 +118,14 @@ export async function POST(req: NextRequest) {
         };
       });
 
-    if (validItems.length === 0) {
-      await supabase.from('carts').delete().eq('user_id', session.id);
-      return NextResponse.json({ ok: true, cleared: true });
+    if (validItems.length !== rawItems.length) {
+      return NextResponse.json({error:'Invalid items.'},{status:400});
     }
-
-    const { data: existingCart, error: findError } = await supabase
-      .from('carts')
-      .select('id')
-      .eq('user_id', session.id)
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (findError) {
-      return NextResponse.json({ error: findError.message }, { status: 500 });
-    }
-
-    let cartId = existingCart?.id as string | undefined;
-    const nowIso = new Date().toISOString();
-
-    if (cartId) {
-      const { error: updError } = await supabase
-        .from('carts')
-        .update({ restaurant_id: restaurantId, updated_at: nowIso })
-        .eq('id', cartId);
-      if (updError) {
-        return NextResponse.json({ error: updError.message }, { status: 500 });
-      }
-    } else {
-      const { data: insertedCart, error: insError } = await supabase
-        .from('carts')
-        .insert({ user_id: session.id, restaurant_id: restaurantId, updated_at: nowIso })
-        .select('id')
-        .single();
-      if (insError || !insertedCart) {
-        return NextResponse.json(
-          { error: insError?.message || 'Could not create cart.' },
-          { status: 500 }
-        );
-      }
-      cartId = insertedCart.id;
-    }
-
-    const { error: clearItemsErr } = await supabase
-      .from('cart_items')
-      .delete()
-      .eq('cart_id', cartId);
-    if (clearItemsErr) {
-      return NextResponse.json({ error: clearItemsErr.message }, { status: 500 });
-    }
-
-    const { error: insertItemsErr } = await supabase.from('cart_items').insert(
-      validItems.map((it: Record<string, unknown>) => ({
-        cart_id: cartId,
-        ...it,
-      }))
-    );
-    if (insertItemsErr) {
-      return NextResponse.json({ error: insertItemsErr.message }, { status: 500 });
-    }
-
-    return NextResponse.json({ ok: true, cartId, updatedAt: nowIso });
+    const {data,error} = await supabase.rpc('replace_cart',{
+      p_user:session.id,p_restaurant:restaurantId,p_lines:validItems,
+    });
+    if(error) return NextResponse.json({error:'Bag could not be saved.'},{status:503});
+    return NextResponse.json({ok:true,cartId:data});
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Failed to save cart.' },

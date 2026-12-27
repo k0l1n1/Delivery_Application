@@ -174,13 +174,14 @@ export default function OrderTrackingPage() {
                     ? isPickup
                       ? 'Collected'
                       : 'Delivered'
-                    : isPickup
-                      ? '8–12 mins'
-                      : '8–14 mins'}
+                    : isPickup && order.status === 'ready' ? 'Ready now'
+                    : order.estimated_delivery_time ? new Date(order.estimated_delivery_time).toLocaleTimeString('en-IN', {hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}) + ' IST'
+                    : 'Pending'}
               </p>
             </div>
           </div>
 
+          {isCancelled && order.cancellation_reason && <p className="text-sm">{order.cancellation_reason}</p>}
           {role === 'customer' && order.status === 'placed' && (
             <button className="rounded-full border border-red-200 px-4 py-2 text-sm text-red-800"
               onClick={() => { if(window.confirm('Cancel this order before the kitchen accepts it?')) void updateOrderStatus(order.id,'cancelled'); }}>
@@ -310,7 +311,7 @@ export default function OrderTrackingPage() {
                 <span className="text-xs font-medium text-[#5E5850]">
                   {isDelivered
                     ? 'Arrived'
-                    : currentStageIndex >= 3
+                    : isCancelled ? 'Cancelled' : order.status === 'ready' ? 'Awaiting courier' : currentStageIndex >= 4
                       ? 'Courier assigned'
                       : 'In kitchen'}
                 </span>

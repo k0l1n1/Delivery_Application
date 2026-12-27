@@ -59,6 +59,7 @@ const ALLOWED_COLUMNS: Record<string, string[]> = {
     'longitude',
     'is_active',
     'is_verified',
+    'enforce_hours',
     'opening_time',
     'closing_time',
     'cuisines',

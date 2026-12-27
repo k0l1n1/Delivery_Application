@@ -95,6 +95,7 @@ export interface Restaurant {
   longitude?: number;
   is_active: boolean;
   is_verified: boolean;
+  enforce_hours?: boolean;
   opening_time?: string;
   closing_time?: string;
   cuisines: string[];
@@ -133,6 +134,9 @@ export interface Coupon {
   discount_value: number; // percentage (e.g. 20) or paise (e.g. 5000)
   min_order_amount: number; // in paise
   max_discount_amount?: number; // in paise
+  valid_from?: string;
+  usage_limit?: number;
+  usage_count?: number;
   valid_until?: string;
   is_active: boolean;
 }
@@ -184,6 +188,7 @@ export interface Order {
   restaurant_name: string;
   restaurant_address?: string;
   restaurant_cover?: string;
+  cancellation_reason?: string;
   handover_code?: string;
   courier_fee?: number;
   delivery_partner_id?: string;

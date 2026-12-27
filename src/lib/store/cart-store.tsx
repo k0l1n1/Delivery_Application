@@ -10,7 +10,7 @@ import React, {
   useCallback,
 } from 'react';
 import { CartItem, CartItemOption, FoodItem, Coupon } from '@/types/database';
-import { MOCK_COUPONS } from '@/lib/data/mock-data';
+import { couponAvailable } from '@/lib/utils';
 import { useMenu } from '@/lib/store/menu-store';
 import { useAuth } from '@/lib/store/auth-context';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -72,6 +72,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const syncedUserIdRef = useRef<string | null>(null);
   const lastLocalMutationAtRef = useRef<number>(0);
   const pushInFlightCountRef = useRef<number>(0);
+  const pendingOwner = useRef<string|null>(null);
   const pushQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const canSyncUserCart = Boolean(
@@ -198,7 +199,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       pushQueueRef.current = pushQueueRef.current
         .then(async () => {
           try {
-            await fetch('/api/cart', {
+            const response = await fetch('/api/cart', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -206,20 +207,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 items: nextItems,
               }),
             });
+            if (!response.ok) throw new Error('Bag sync failed');
+            pendingOwner.current = null;
           } catch {
-            // Keep localStorage copy on transient network error
+            pendingOwner.current = user?.id ?? null;
           }
         })
         .finally(() => {
           pushInFlightCountRef.current = Math.max(0, pushInFlightCountRef.current - 1);
         });
     },
-    [canSyncUserCart]
+    [canSyncUserCart,user?.id]
   );
 
   const pullCartFromServer = useCallback(
     async (isInitialForUser: boolean) => {
       if (!canSyncUserCart || !user?.id) return;
+      if (pendingOwner.current === user.id && !pushInFlightCountRef.current) {
+        pushCartToServer(itemsRef.current, restaurantIdRef.current);
+        return;
+      }
       const requestStartedAt = Date.now();
       try {
         const res = await fetch('/api/cart', { cache: 'no-store' });
@@ -451,6 +458,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       baseItems = [];
     }
 
+    if (!item.is_available || quantity < 1 || quantity > 50) return false;
     const optionsTotal = customizations.reduce((acc, opt) => acc + opt.price_in_paise, 0);
     const unitPrice = item.price + optionsTotal;
     const customKey = customizations.map((c) => c.option_id).sort().join('-');
@@ -462,7 +470,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     let nextItems: CartItem[];
     if (existing) {
-      const nextQty = Math.min(maxStock, existing.quantity + quantity);
+      const nextQty = Math.min(50, maxStock, existing.quantity + quantity);
       nextItems = baseItems.map((i) =>
         i.id === cartItemId
           ? {
@@ -536,7 +544,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (item.id !== cartItemId) return item;
       const maxAllowed =
         item.max_stock !== undefined && item.max_stock !== null ? item.max_stock : Infinity;
-      const clampedQty = Math.min(maxAllowed, newQuantity);
+      const clampedQty = Math.min(50, maxAllowed, newQuantity);
       return {
         ...item,
         quantity: clampedQty,
@@ -606,20 +614,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const applyCoupon = (code: string) => {
     const formatted = code.trim().toUpperCase();
-    let availableCoupons = coupons.length > 0 ? coupons : MOCK_COUPONS;
-    if (coupons.length === 0) {
-      try {
-        const saved = localStorage.getItem('millet_menu_coupons');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) availableCoupons = parsed;
-        }
-      } catch {
-        // Fallback to MOCK_COUPONS
-      }
-    }
-
-    const coupon = availableCoupons.find((c) => c.code === formatted && c.is_active);
+    const coupon = coupons.find(c => c.code === formatted && couponAvailable(c));
 
     if (!coupon) {
       return { success: false, message: 'Invalid or expired promotional code.' };

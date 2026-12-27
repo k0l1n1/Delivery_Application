@@ -151,7 +151,7 @@ export default function RestaurantOwnerDashboard() {
     setNewItemDesc('');
   };
 
-  const totalRevenue = restaurantOrders.reduce((acc, o) => acc + o.subtotal_amount, 0);
+  const totalRevenue = restaurantOrders.filter(o => o.status === 'delivered').reduce((acc, o) => acc + o.subtotal_amount, 0);
   const activeOrdersCount = restaurantOrders.filter(
     (o) => o.status !== 'delivered' && o.status !== 'cancelled'
   ).length;
@@ -216,7 +216,7 @@ export default function RestaurantOwnerDashboard() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-noir-200 shadow-subtle space-y-1">
-          <p className="text-xs font-mono uppercase text-noir-500">Revenue</p>
+          <p className="text-xs font-mono uppercase text-noir-500">Completed food subtotal</p>
           <p className="text-2xl font-bold font-mono text-black">{formatCurrency(totalRevenue)}</p>
           <p className="text-[11px] text-emerald-600 font-mono">From recorded orders</p>
         </div>

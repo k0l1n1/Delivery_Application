@@ -195,8 +195,9 @@ export default function AdminDashboard() {
   const [outletAddress, setOutletAddress] = useState(activeOutlet?.address || '');
   const [outletFee, setOutletFee] = useState(String(Math.round((activeOutlet?.delivery_fee || 0) / 100)));
   const [outletMinOrder, setOutletMinOrder] = useState(String(Math.round((activeOutlet?.minimum_order || 0) / 100)));
-  const [outletOpenTime, setOutletOpenTime] = useState(activeOutlet?.opening_time || '07:00 AM');
-  const [outletCloseTime, setOutletCloseTime] = useState(activeOutlet?.closing_time || '11:00 PM');
+  const [outletOpenTime, setOutletOpenTime] = useState(activeOutlet?.opening_time || '07:00');
+  const [outletCloseTime, setOutletCloseTime] = useState(activeOutlet?.closing_time || '23:00');
+  const [enforceHours,setEnforceHours] = useState(false);
   const [outletSaved, setOutletSaved] = useState(false);
 
   // Storefront settings form state
@@ -210,12 +211,13 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (activeOutlet) {
+      setEnforceHours(!!activeOutlet.enforce_hours);
       setOutletName(activeOutlet.name);
       setOutletAddress(activeOutlet.address);
       setOutletFee(String(Math.round((activeOutlet.delivery_fee || 0) / 100)));
       setOutletMinOrder(String(Math.round((activeOutlet.minimum_order || 0) / 100)));
-      setOutletOpenTime(activeOutlet.opening_time || '07:00 AM');
-      setOutletCloseTime(activeOutlet.closing_time || '11:00 PM');
+      setOutletOpenTime(activeOutlet.opening_time || '07:00');
+      setOutletCloseTime(activeOutlet.closing_time || '23:00');
     }
   }, [activeOutlet]);
 
@@ -227,7 +229,7 @@ export default function AdminDashboard() {
     setCourierPhone(siteSettings.courierPhone || '9447258432');
   }, [siteSettings]);
 
-  const totalRevenue = orders.reduce((acc, o) => acc + o.total_amount, 0);
+  const totalRevenue = orders.filter(o => o.status === 'delivered').reduce((acc, o) => acc + o.total_amount, 0);
   const totalMenuCount = restaurants.reduce((acc, r) => acc + (r.items?.length || 0), 0);
 
   const openAddMenuModal = () => {
@@ -364,6 +366,7 @@ export default function AdminDashboard() {
       address: outletAddress.trim() || mainOutlet.address,
       delivery_fee: Math.round((parseFloat(outletFee) || 0) * 100),
       minimum_order: Math.round((parseFloat(outletMinOrder) || 0) * 100),
+      enforce_hours: enforceHours,
       opening_time: outletOpenTime.trim() || mainOutlet.opening_time,
       closing_time: outletCloseTime.trim() || mainOutlet.closing_time,
     });
@@ -534,7 +537,7 @@ export default function AdminDashboard() {
               {/* Top 4 KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
                 <div className="bg-white rounded-2xl border border-[#E8E2D5] p-5 shadow-2xs space-y-1">
-                  <p className="text-xs font-mono uppercase text-noir-500">Gross Volume</p>
+                  <p className="text-xs font-mono uppercase text-noir-500">Completed order value</p>
                   <p className="text-2xl font-extrabold font-mono text-black dark:text-white">
                     {formatCurrency(totalRevenue)}
                   </p>
@@ -1026,6 +1029,10 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={enforceHours} onChange={e=>setEnforceHours(e.target.checked)} />
+                  Accept orders only during these hours (equal times mean all day)
+                </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div>
                     <label className="text-xs font-mono uppercase text-noir-500">Delivery Fee (₹)</label>
@@ -1048,19 +1055,19 @@ export default function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-mono uppercase text-noir-500">Opening Time</label>
+                    <label className="text-xs font-mono uppercase text-noir-500">Opening time (IST)</label>
                     <input
-                      type="text"
-                      value={outletOpenTime}
+                      type="time" required
+                      value={outletOpenTime.slice(0,5)}
                       onChange={(e) => setOutletOpenTime(e.target.value)}
                       className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-mono uppercase text-noir-500">Closing Time</label>
+                    <label className="text-xs font-mono uppercase text-noir-500">Closing time (IST)</label>
                     <input
-                      type="text"
-                      value={outletCloseTime}
+                      type="time" required
+                      value={outletCloseTime.slice(0,5)}
                       onChange={(e) => setOutletCloseTime(e.target.value)}
                       className="w-full mt-1 p-2.5 rounded-xl border border-noir-300 text-xs font-mono"
                     />
